@@ -1,0 +1,2849 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MIMIC PARTY! v1.1.5 — 3D Cel-Shaded Online</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #0d081d;
+      --bg-card: #181130;
+      --neon-pink: #ff3d8b;
+      --neon-cyan: #00e5ff;
+      --neon-gold: #ffd166;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 20% 10%, #261447 0%, #0d081d 55%, #070412 100%);
+      color: #f4f2ff;
+      min-height: 100vh;
+      margin: 0;
+      overflow-x: hidden;
+    }
+    .glass-card {
+      background: rgba(24, 17, 48, 0.88);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+    }
+    .neon-btn { transition: transform 0.14s ease, box-shadow 0.2s ease, filter 0.2s ease; }
+    .neon-btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.08); }
+    .neon-btn:active:not(:disabled) { transform: translateY(1px) scale(0.98); }
+    .neon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .pulse-ring { animation: pulseRing 1.3s cubic-bezier(0.215, 0.61, 0.355, 1) infinite; }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(255, 61, 139, 0.7); }
+      70% { box-shadow: 0 0 0 18px rgba(255, 61, 139, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(255, 61, 139, 0); }
+    }
+    .stage-pop { animation: stagePop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    @keyframes stagePop {
+      0% { transform: scale(0.92); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .star-btn { transition: transform 0.12s ease, color 0.12s ease; }
+    .star-btn:hover { transform: scale(1.22); }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 99px; }
+    input[type="range"] { accent-color: #00e5ff; }
+    input[type="color"] { -webkit-appearance: none; border: none; padding: 0; cursor: pointer; background: transparent; }
+    input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+    input[type="color"]::-webkit-color-swatch { border: 2px solid rgba(255,255,255,0.45); border-radius: 9999px; }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+  <!-- TOP BAR -->
+  <header class="w-full border-b border-white/10 bg-[#0d081d]/80 backdrop-blur-md sticky top-0 z-40">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#ff3d8b] to-[#7c3aed] flex items-center justify-center shadow-lg shadow-pink-500/25 shrink-0 text-lg">
+          🎙️
+        </div>
+        <div class="truncate">
+          <h1 class="text-base sm:text-lg font-black tracking-tight bg-gradient-to-r from-[#ff3d8b] via-[#ffd166] to-[#00e5ff] bg-clip-text text-transparent leading-tight">
+            MIMIC PARTY! <span class="text-[10px] font-bold text-[#2ee59d]">v1.1.5</span>
+          </h1>
+          <p id="topSubtitle" class="text-[11px] text-slate-400 truncate">3D Cel-Shaded Pro • Vẽ Mặt & Áo • Sân khấu Online</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="connBadge" class="hidden md:inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-slate-300">
+          <span id="connDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span id="connText">Chưa vào phòng</span>
+        </span>
+        <button id="btnOpenSettings" type="button" title="Cài đặt Mic & Âm thanh" class="px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-xs font-bold text-slate-200 transition">
+          ⚙️ Cài đặt
+        </button>
+        <button id="btnMuteSfx" type="button" title="Bật/Tắt âm thanh hiệu ứng" class="px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-200 transition">
+          🔊 SFX
+        </button>
+        <button id="btnLeaveRoom" type="button" class="hidden px-2.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-bold text-rose-300 transition">
+          Thoát
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastBox" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-3xl max-w-lg w-full p-5 sm:p-6 flex flex-col gap-4 max-h-[90vh] overflow-y-auto custom-scroll stage-pop">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <h3 class="text-lg font-black text-white flex items-center gap-2">⚙️ Cài Đặt Hệ Thống</h3>
+        <button id="btnCloseSettings" type="button" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold">✕</button>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between text-xs font-bold">
+          <span class="text-slate-200">🎙️ Độ nhạy Micro (Mic Gain)</span>
+          <span id="lblMicGain" class="text-[#00e5ff]">1.2x</span>
+        </div>
+        <input id="rngMicGain" type="range" min="0.5" max="3.0" step="0.1" value="1.2" class="w-full cursor-pointer" />
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between text-xs font-bold">
+          <span class="text-slate-200">🔇 Lọc tạp âm nền (Noise Gate)</span>
+          <span id="lblNoiseGate" class="text-[#2ee59d]">10%</span>
+        </div>
+        <input id="rngNoiseGate" type="range" min="0" max="40" step="2" value="10" class="w-full cursor-pointer" />
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs font-bold">
+            <span class="text-slate-200">🔊 Âm lượng mẫu & bài thi</span>
+            <span id="lblMasterVol" class="text-[#ffd166]">100%</span>
+          </div>
+          <input id="rngMasterVol" type="range" min="10" max="100" step="5" value="100" class="w-full cursor-pointer" />
+        </div>
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs font-bold">
+            <span class="text-slate-200">🔔 Âm lượng SFX</span>
+            <span id="lblSfxVol" class="text-[#ff3d8b]">80%</span>
+          </div>
+          <input id="rngSfxVol" type="range" min="0" max="100" step="5" value="80" class="w-full cursor-pointer" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label for="selRecDur" class="block text-xs font-bold text-slate-300 mb-1">⏱️ Thời gian thu mỗi lượt</label>
+          <select id="selRecDur" class="w-full px-3 py-2 rounded-xl bg-[#0d081d]/80 border border-white/15 text-xs font-bold text-white">
+            <option value="4000">4 giây (Nhanh)</option>
+            <option value="6000" selected>6 giây (Chuẩn)</option>
+            <option value="8000">8 giây (Dài)</option>
+            <option value="10000">10 giây (Tối đa)</option>
+          </select>
+        </div>
+        <div>
+          <label for="selVoiceFx" class="block text-xs font-bold text-slate-300 mb-1">🎭 Hiệu ứng phát lại</label>
+          <select id="selVoiceFx" class="w-full px-3 py-2 rounded-xl bg-[#0d081d]/80 border border-white/15 text-xs font-bold text-white">
+            <option value="normal" selected>Giọng Thật (1.0x)</option>
+            <option value="chipmunk">Sóc Chuột (+Cao 1.35x)</option>
+            <option value="monster">Quái Vật (-Trầm 0.75x)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="space-y-2.5 pt-1">
+        <label class="flex items-center justify-between p-3 rounded-2xl bg-[#0d081d]/60 border border-white/10 cursor-pointer">
+          <span class="text-xs font-bold text-slate-200">▶️ Tự động phát âm thanh mẫu khi vào round</span>
+          <input id="chkAutoPlay" type="checkbox" checked class="w-4 h-4 accent-[#00e5ff]" />
+        </label>
+        <label class="flex items-center justify-between p-3 rounded-2xl bg-[#0d081d]/60 border border-white/10 cursor-pointer">
+          <span class="text-xs font-bold text-slate-200">🎲 Bật Biến Tấu Round (x2 điểm, Ẩn sóng mẫu...)</span>
+          <input id="chkTwists" type="checkbox" checked class="w-4 h-4 accent-[#ff3d8b]" />
+        </label>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2 border-t border-white/10">
+        <button id="btnResetSettings" type="button" class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold text-slate-300">Mặc định</button>
+        <button id="btnSaveSettings" type="button" class="neon-btn px-5 py-2 rounded-xl bg-gradient-to-r from-[#00e5ff] to-[#3b82f6] text-[#070412] text-xs font-black">Lưu & Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-5 flex flex-col">
+
+    <!-- ==================== VIEW 1: HOME / PRO 3D CHARACTER STUDIO & ONLINE ROOMS ==================== -->
+    <section id="viewHome" class="flex-1 flex flex-col justify-center gap-5 stage-pop">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <!-- Left: 3D Cel-Shaded Character Studio + Face & Shirt Paint -->
+        <div class="lg:col-span-6 glass-card rounded-3xl p-5 flex flex-col justify-between gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-pink-500/15 border border-pink-500/30 text-pink-300 text-[11px] font-bold">
+                🎨 XƯỞNG NHÂN VẬT 3D CEL-SHADED PRO
+              </span>
+              <h2 class="text-xl font-black text-white mt-1">Tô Vẽ Mặt & Áo Tự Do</h2>
+            </div>
+            <button id="btnRandomChar" type="button" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-[#ffd166]">
+              🎲 Ngẫu nhiên
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start bg-[#0d081d]/75 border border-white/10 rounded-2xl p-3">
+            <div class="flex flex-col items-center">
+              <canvas id="char3dPreview" width="180" height="180" class="w-full max-w-[180px] aspect-square rounded-xl bg-[#140d2b] border border-white/10 cursor-grab active:cursor-grabbing"></canvas>
+              <span class="text-[10px] text-slate-400 mt-1">Kéo để xoay 3D</span>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <!-- Face vs Shirt Tab -->
+              <div class="grid grid-cols-2 gap-1 bg-[#181130] p-1 rounded-xl border border-white/10 text-[11px] font-black">
+                <button id="tabPaintFace" type="button" class="py-1 rounded-lg bg-[#00e5ff] text-[#070412]">😊 Vẽ Mặt</button>
+                <button id="tabPaintShirt" type="button" class="py-1 rounded-lg text-slate-300 hover:text-white">👕 Vẽ Áo</button>
+              </div>
+
+              <!-- Tool bar -->
+              <div class="flex items-center justify-between gap-1 text-[11px]">
+                <div class="flex items-center gap-1">
+                  <button id="toolBrush" type="button" title="Cọ vẽ" class="px-2 py-1 rounded-lg bg-[#00e5ff] text-[#070412] font-black">🖌️</button>
+                  <button id="toolEraser" type="button" title="Tẩy (Màu thân)" class="px-2 py-1 rounded-lg bg-white/10 text-white font-bold">🧽</button>
+                  <button id="toolBucket" type="button" title="Đổ nền" class="px-2 py-1 rounded-lg bg-white/10 text-white font-bold">🪣</button>
+                  <button id="btnUndoPaint" type="button" title="Hoàn tác" class="px-2 py-1 rounded-lg bg-white/10 text-white font-bold">↩️</button>
+                </div>
+                <button id="btnClearPaint" type="button" class="text-[11px] text-rose-300 hover:underline font-bold">Xóa</button>
+              </div>
+
+              <canvas id="paintCanvas" width="128" height="128" class="w-full max-w-[160px] mx-auto aspect-square rounded-xl bg-white/95 border-2 border-[#00e5ff]/50 cursor-crosshair touch-none"></canvas>
+
+              <div class="flex items-center gap-2 text-[10px]">
+                <span class="text-slate-400 font-bold shrink-0">Cỡ nét:</span>
+                <input id="rngBrushSize" type="range" min="2" max="16" value="5" class="flex-1" />
+                <input id="brushColorWheel" type="color" value="#0f172a" title="Vòng tròn chọn màu cọ" class="w-6 h-6 shrink-0" />
+              </div>
+
+              <div id="brushColors" class="flex items-center justify-center gap-1 flex-wrap"></div>
+              <div class="flex items-center justify-center gap-1 flex-wrap pt-0.5">
+                <button data-stamp="👀" type="button" class="stamp-btn px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-xs">👀</button>
+                <button data-stamp="😎" type="button" class="stamp-btn px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-xs">😎</button>
+                <button data-stamp="👄" type="button" class="stamp-btn px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-xs">👄</button>
+                <button data-stamp="❤️" type="button" class="stamp-btn px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-xs">❤️</button>
+                <button data-stamp="⚡" type="button" class="stamp-btn px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-xs">⚡</button>
+                <button data-stamp="⭐" type="button" class="stamp-btn px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-xs">⭐</button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label for="inputName" class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Tên sân khấu (Máy này giữ quyền Chủ phòng)</label>
+            <input id="inputName" type="text" maxlength="16" placeholder="Ví dụ: Cá Mập Con"
+              class="w-full px-3 py-2 rounded-xl bg-[#0d081d]/80 border border-white/15 text-sm text-white font-bold focus:outline-none focus:border-[#00e5ff]" />
+          </div>
+
+          <div class="space-y-2 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold text-slate-400">Màu Thân (Color Wheel):</span>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <div id="colorPicker" class="flex flex-wrap gap-1.5"></div>
+                <input id="bodyColorWheel" type="color" value="#ff3d8b" title="Chọn bất kỳ màu thân nào" class="w-6 h-6 shrink-0" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div>
+                <label for="selCharBody" class="block text-[10px] font-bold text-slate-400 mb-1">Dáng Thân</label>
+                <select id="selCharBody" class="w-full px-2 py-1.5 rounded-xl bg-[#0d081d]/80 border border-white/15 text-[11px] font-semibold text-white">
+                  <option value="bean">Tròn Cute</option>
+                  <option value="box">Vuông Roblox</option>
+                  <option value="chibi">Nấm Lùn</option>
+                  <option value="robot">Người Máy</option>
+                </select>
+              </div>
+              <div>
+                <label for="selCharHat" class="block text-[10px] font-bold text-slate-400 mb-1">Mũ / Tóc 3D</label>
+                <select id="selCharHat" class="w-full px-2 py-1.5 rounded-xl bg-[#0d081d]/80 border border-white/15 text-[11px] font-semibold text-white">
+                  <option value="none">Trống</option>
+                  <option value="crown">👑 Vương miện</option>
+                  <option value="cat">🐱 Tai mèo</option>
+                  <option value="party">🎉 Mũ tiệc</option>
+                  <option value="headphones">🎧 Tai nghe</option>
+                  <option value="cap">🧢 Nón lưỡi trai</option>
+                  <option value="halo">😇 Vòng thiên thần</option>
+                  <option value="devil">😈 Sừng quỷ</option>
+                  <option value="wizard">🧙 Mũ phù thủy</option>
+                  <option value="ninja">🥷 Băng Ninja</option>
+                </select>
+              </div>
+              <div>
+                <label for="selCharAcc" class="block text-[10px] font-bold text-slate-400 mb-1">Phụ Kiện 3D</label>
+                <select id="selCharAcc" class="w-full px-2 py-1.5 rounded-xl bg-[#0d081d]/80 border border-white/15 text-[11px] font-semibold text-white">
+                  <option value="none">Cơ bản</option>
+                  <option value="bowtie">🎀 Nơ cổ</option>
+                  <option value="cape">🦸 Áo choàng</option>
+                  <option value="glasses">🕶️ Kính ngầu</option>
+                  <option value="wings">🪽 Cánh tiên</option>
+                  <option value="tail">🐾 Đuôi mèo</option>
+                  <option value="mic">🎤 Mic vàng</option>
+                </select>
+              </div>
+              <div>
+                <label for="selCharAura" class="block text-[10px] font-bold text-slate-400 mb-1">Hào Quang</label>
+                <select id="selCharAura" class="w-full px-2 py-1.5 rounded-xl bg-[#0d081d]/80 border border-white/15 text-[11px] font-semibold text-white">
+                  <option value="none">Không</option>
+                  <option value="cyan">💎 Neon Cyan</option>
+                  <option value="gold">✨ Vàng Hoàng Kim</option>
+                  <option value="pink">🔥 Lửa Hồng</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-2xl bg-[#0d081d]/70 border border-white/10 p-3">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="text-xs font-bold text-slate-300">🎤 Test Mic (<span id="homeMicGainBadge" class="text-[#00e5ff]">1.2x</span>)</span>
+              <button id="btnTestMic" type="button" class="text-xs font-bold px-3 py-1 rounded-xl bg-[#00e5ff]/15 text-[#00e5ff] border border-[#00e5ff]/30 hover:bg-[#00e5ff]/25 transition">Thử Mic</button>
+            </div>
+            <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+              <div id="micTestBar" class="h-full w-0 bg-gradient-to-r from-[#2ee59d] via-[#ffd166] to-[#ff3d8b] transition-all duration-75"></div>
+            </div>
+            <p id="micTestStatus" class="text-[11px] text-slate-400 mt-1">Bấm "Thử Mic" hoặc chỉnh độ nhạy trong ⚙️ Cài đặt.</p>
+          </div>
+        </div>
+
+        <!-- Right: Create, Join & Public Online Rooms -->
+        <div class="lg:col-span-6 flex flex-col gap-4 justify-between">
+          <div class="glass-card rounded-3xl p-5 flex flex-col gap-3.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-lg font-extrabold text-white flex items-center gap-2"><span>👑</span> Tạo Phòng Mới</h3>
+              <span class="text-xs text-[#ffd166] font-semibold">Round 60s • Sân khấu 3D</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label for="selectRounds" class="block text-xs font-bold text-slate-400 mb-1">Số Round</label>
+                <select id="selectRounds" class="w-full px-3 py-2 rounded-xl bg-[#0d081d]/80 border border-white/15 text-sm font-semibold text-white">
+                  <option value="3">3 Rounds</option>
+                  <option value="5" selected>5 Rounds</option>
+                  <option value="7">7 Rounds</option>
+                </select>
+              </div>
+              <div>
+                <label for="selectCategory" class="block text-xs font-bold text-slate-400 mb-1">Chủ Đề</label>
+                <select id="selectCategory" class="w-full px-3 py-2 rounded-xl bg-[#0d081d]/80 border border-white/15 text-sm font-semibold text-white">
+                  <option value="all" selected>Tất cả (Hỗn hợp)</option>
+                  <option value="custom">🎵 Chỉ Kho MP3 (Chủ phòng)</option>
+                  <option value="animal">Động vật & SFX</option>
+                  <option value="meme">Meme & Thoại Lầy</option>
+                  <option value="music">Beatbox & Cao độ</option>
+                </select>
+              </div>
+              <div>
+                <label for="selectScoring" class="block text-xs font-bold text-slate-400 mb-1">Chấm Điểm</label>
+                <select id="selectScoring" class="w-full px-3 py-2 rounded-xl bg-[#0d081d]/80 border border-white/15 text-sm font-semibold text-white">
+                  <option value="hybrid" selected>50% AI + 50% Vote</option>
+                  <option value="vote">100% Cả phòng Vote</option>
+                  <option value="ai">100% AI Soi Giống</option>
+                </select>
+              </div>
+            </div>
+
+            <button id="btnCreateRoom" type="button" class="neon-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#ff3d8b] to-[#8b5cf6] text-white font-black text-base shadow-lg shadow-pink-500/25">
+              🚀 Tạo Phòng & Hiện Lên Danh Sách Online
+            </button>
+          </div>
+
+          <div class="glass-card rounded-3xl p-5 flex flex-col gap-3 flex-1">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#2ee59d] animate-pulse"></span>
+                Phòng Online Đang Mở
+              </h3>
+              <button id="btnRefreshRooms" type="button" class="text-xs font-bold text-[#00e5ff] hover:underline">🔄 Làm mới</button>
+            </div>
+
+            <div id="publicRoomsList" class="space-y-2 max-h-48 overflow-y-auto custom-scroll pr-1 flex-1">
+              <div class="text-xs text-slate-400 italic py-4 text-center">Đang quét phòng online qua MQTT...</div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2.5 pt-2 border-t border-white/10">
+              <input id="inputRoomCode" type="text" maxlength="6" placeholder="Hoặc nhập mã phòng (VD: A7K2)"
+                class="flex-1 px-4 py-2.5 rounded-xl bg-[#0d081d]/80 border border-white/15 text-sm text-white font-black tracking-widest uppercase text-center sm:text-left focus:outline-none focus:border-[#00e5ff]" />
+              <button id="btnJoinRoom" type="button" class="neon-btn px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#00e5ff] to-[#3b82f6] text-[#070412] font-black text-sm">
+                Vào Bằng Mã
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: LOBBY ==================== -->
+    <section id="viewLobby" class="hidden flex-1 flex flex-col gap-5 stage-pop">
+      <div class="glass-card rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Mã Phòng Online</span>
+          <div class="flex items-center gap-3 mt-1">
+            <span id="lobbyRoomCode" class="text-3xl sm:text-4xl font-black tracking-widest text-[#00e5ff]">----</span>
+            <button id="btnCopyCode" type="button" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white transition">📋 Copy Mã</button>
+          </div>
+          <p id="lobbySettingsText" class="text-xs text-slate-300 mt-1.5"></p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+          <button id="btnLobbyMic" type="button" class="neon-btn px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/20 text-slate-200 font-bold text-sm">
+            🎙️ Mic Phòng: TẮT
+          </button>
+          <button id="btnAddBot" type="button" class="neon-btn px-4 py-2.5 rounded-2xl bg-[#ffd166]/15 hover:bg-[#ffd166]/25 border border-[#ffd166]/40 text-[#ffd166] font-bold text-sm">
+            🤖 + Bot
+          </button>
+          <button id="btnStartGame" type="button" class="neon-btn px-6 py-2.5 rounded-2xl bg-gradient-to-r from-[#2ee59d] to-[#00e5ff] text-[#070412] font-black text-sm shadow-lg shadow-emerald-500/20">
+            ▶️ Bắt Đầu!
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1">
+        <div class="lg:col-span-8 flex flex-col gap-5">
+          <div class="glass-card rounded-3xl p-5 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-extrabold text-white">Người Chơi (<span id="lobbyPlayerCount">0</span>/6)</h3>
+              <span class="text-xs text-slate-400">Chủ phòng có quyền Khóa Mic & Kick</span>
+            </div>
+            <div id="lobbyPlayerGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+          </div>
+
+          <div id="hostMp3Panel" class="hidden glass-card rounded-3xl p-5 flex flex-col gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+                  <span>🎵</span> Kho MP3 Của Chủ Phòng (<span id="customPackCount">0</span>)
+                </h3>
+                <p class="text-[11px] text-slate-400">Chỉ Chủ phòng thấy & thêm được để giữ bí mật đề thi cho cả phòng!</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="neon-btn cursor-pointer px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#ff3d8b] to-[#8b5cf6] text-white text-xs font-black">
+                  📁 Tải File MP3
+                  <input id="inputMp3File" type="file" accept="audio/*" class="hidden" />
+                </label>
+                <button id="btnRecCustomPrompt" type="button" class="neon-btn px-3.5 py-2 rounded-xl bg-[#00e5ff]/15 hover:bg-[#00e5ff]/25 border border-[#00e5ff]/40 text-[#00e5ff] text-xs font-black">
+                  🎙️ Tự Thu Đề (10s)
+                </button>
+              </div>
+            </div>
+
+            <div id="customUploadPanel" class="hidden rounded-2xl bg-[#0d081d]/85 border border-[#00e5ff]/35 p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span id="uploadFileName" class="text-xs font-bold text-[#00e5ff] truncate">file.mp3</span>
+                <button id="btnCancelUpload" type="button" class="text-xs text-slate-400 hover:text-white">✕ Hủy</button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <input id="inputCustomTitle" type="text" maxlength="45" placeholder="Tên thử thách..."
+                  class="px-3 py-2 rounded-xl bg-[#181130] border border-white/15 text-xs text-white font-semibold focus:outline-none focus:border-[#00e5ff]" />
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] text-slate-400 shrink-0">Từ:</span>
+                  <input id="rngTrimStart" type="range" min="0" max="10" step="0.5" value="0" class="flex-1" />
+                  <span id="lblTrimStart" class="text-xs font-bold text-[#ffd166] w-8 text-right">0s</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] text-slate-400 shrink-0">Dài:</span>
+                  <input id="rngTrimDur" type="range" min="2" max="10" step="0.5" value="8" class="flex-1" />
+                  <span id="lblTrimDur" class="text-xs font-bold text-[#2ee59d] w-8 text-right">8s</span>
+                </div>
+              </div>
+              <div class="flex items-center justify-end gap-2">
+                <button id="btnPreviewTrim" type="button" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white">🔊 Nghe Thử</button>
+                <button id="btnConfirmUpload" type="button" class="neon-btn px-4 py-1.5 rounded-xl bg-[#2ee59d] text-[#070412] text-xs font-black">💾 Lưu Vào Kho</button>
+              </div>
+            </div>
+
+            <div id="customPackList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-48 overflow-y-auto custom-scroll"></div>
+            <label id="wrapOnlyCustom" class="hidden flex items-center gap-2 text-xs text-[#ffd166] font-bold cursor-pointer">
+              <input id="chkOnlyCustom" type="checkbox" class="w-4 h-4 accent-[#ffd166]" />
+              Chỉ sử dụng các âm thanh trong Kho MP3 này (bỏ qua đề AI mặc định)
+            </label>
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 glass-card rounded-3xl p-5 flex flex-col gap-3">
+          <h3 class="text-base font-extrabold text-white">💬 Chat Phòng</h3>
+          <div id="lobbyChatLog" class="flex-1 min-h-[200px] max-h-[420px] overflow-y-auto custom-scroll space-y-2 pr-1 text-xs"></div>
+          <form id="lobbyChatForm" class="flex gap-2">
+            <input id="lobbyChatInput" type="text" maxlength="80" placeholder="Nhắn gì đó..."
+              class="flex-1 px-3 py-2 rounded-xl bg-[#0d081d]/80 border border-white/15 text-xs text-white focus:outline-none focus:border-[#00e5ff]" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-[#ff3d8b] text-white text-xs font-bold">Gửi</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: GAMEPLAY ==================== -->
+    <section id="viewPlay" class="hidden flex-1 flex flex-col gap-4 stage-pop">
+      <div class="glass-card rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span id="playRoundBadge" class="px-3 py-1 rounded-xl bg-[#ff3d8b]/20 border border-[#ff3d8b]/40 text-[#ff3d8b] text-xs font-black">ROUND 1/5</span>
+          <span id="playTwistBadge" class="hidden px-2.5 py-1 rounded-xl bg-[#ffd166]/20 border border-[#ffd166]/45 text-[#ffd166] text-xs font-black">⚡ x2 ĐIỂM</span>
+          <span id="playPhaseLabel" class="text-xs sm:text-sm font-bold text-slate-200">Mic phòng đã tạm tắt • Hãy thu âm!</span>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="text-xs text-slate-400">Thời gian:</span>
+          <span id="playTimer" class="text-lg font-black tabular-nums text-[#ffd166]">60s</span>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-3xl p-5 sm:p-7 flex flex-col items-center text-center gap-4">
+        <span id="promptCategoryTag" class="px-3 py-1 rounded-full bg-white/10 text-xs font-bold text-[#00e5ff]">🐾 ĐỘNG VẬT</span>
+        <h2 id="promptTitle" class="text-2xl sm:text-3xl font-black text-white leading-snug max-w-2xl">---</h2>
+        <p id="promptHint" class="text-sm text-slate-300 max-w-xl">---</p>
+
+        <div class="w-full max-w-2xl rounded-2xl bg-[#0d081d]/90 border border-white/10 p-3 relative overflow-hidden">
+          <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1.5 px-1">
+            <span>🌊 Sóng mẫu (Xanh) • Thanh dọc quét 1.5s vào • Giọng bạn (Hồng nhạt)</span>
+            <span id="liveScoreBadge" class="font-bold text-[#2ee59d] hidden">Độ khớp: 0%</span>
+          </div>
+          <canvas id="waveCanvas" class="w-full h-40 block rounded-xl"></canvas>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-3 mt-1">
+          <button id="btnPlayTarget" type="button" class="neon-btn px-5 py-3 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold text-sm flex items-center gap-2">
+            🔊 Nghe Lại Mẫu
+          </button>
+          <button id="btnRecordAction" type="button" class="neon-btn px-7 py-3.5 rounded-2xl bg-gradient-to-r from-[#ff3d8b] to-[#f43f5e] text-white font-black text-base shadow-lg shadow-pink-500/30 flex items-center gap-2">
+            🎙️ Thu âm
+          </button>
+          <button id="btnFallbackMimic" type="button" class="hidden px-4 py-3 rounded-2xl bg-[#ffd166]/15 hover:bg-[#ffd166]/25 border border-[#ffd166]/35 text-[#ffd166] font-bold text-xs">
+            🤖 Không có Mic? Giả lập giọng
+          </button>
+        </div>
+
+        <div id="submitStatusRow" class="flex flex-wrap items-center justify-center gap-2 mt-2"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: 3D STAGE PLAYBACK & VOTING ==================== -->
+    <section id="viewVote" class="hidden flex-1 flex flex-col gap-4 stage-pop">
+      <div class="glass-card rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span id="voteRoundBadge" class="px-3 py-1 rounded-xl bg-[#00e5ff]/20 border border-[#00e5ff]/40 text-[#00e5ff] text-xs font-black">SÂN KHẤU 3D ROUND 1</span>
+          <span id="voteProgressText" class="text-xs sm:text-sm font-bold text-slate-200">Lượt 1 / 4</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnSkipPerformer" type="button" class="hidden px-3 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200">⏭️ Qua lượt</button>
+          <span id="voteTimer" class="text-lg font-black tabular-nums text-[#ffd166]">12s</span>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-3xl p-4 sm:p-6 flex flex-col items-center text-center gap-4">
+        <div class="w-full max-w-3xl rounded-2xl overflow-hidden border border-white/15 bg-[#090516] relative">
+          <canvas id="stage3dCanvas" class="w-full h-60 sm:h-72 block"></canvas>
+          <canvas id="stageOverlayCanvas" class="w-full h-60 sm:h-72 block absolute inset-0 pointer-events-none"></canvas>
+          <div class="absolute top-3 left-3 px-3 py-1 rounded-xl bg-black/60 backdrop-blur-md border border-white/10 text-left">
+            <div class="text-[10px] text-slate-400 uppercase font-bold">Đang biểu diễn</div>
+            <div id="performerName" class="text-sm font-black text-white">---</div>
+          </div>
+          <div class="absolute top-3 right-3 px-3 py-1 rounded-xl bg-black/60 backdrop-blur-md border border-white/10 text-right">
+            <div class="text-[10px] text-slate-400 uppercase font-bold">AI Soi Giống</div>
+            <div id="performerAiScore" class="text-base font-black text-[#00e5ff]">0%</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-2.5">
+          <button id="btnReplayPerform" type="button" class="neon-btn px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white">🔊 Nghe Lại</button>
+          <button id="btnDownloadPerform" type="button" class="hidden px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-xs font-bold text-emerald-300">💾 Tải Audio</button>
+          <div class="h-5 w-px bg-white/15 mx-1 hidden sm:block"></div>
+          <button data-throw="🌹" type="button" class="throw-btn px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/30 text-xs font-bold text-rose-200 transition">🌹 Ném Hoa</button>
+          <button data-throw="💩" type="button" class="throw-btn px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/30 text-xs font-bold text-amber-200 transition">💩 Ném Phân</button>
+          <button data-throw="🍅" type="button" class="throw-btn px-3 py-1.5 rounded-xl bg-red-500/15 hover:bg-red-500/30 border border-red-500/30 text-xs font-bold text-red-200 transition">🍅 Cà Chua</button>
+          <button data-throw="🔥" type="button" class="throw-btn px-3 py-1.5 rounded-xl bg-orange-500/15 hover:bg-orange-500/30 border border-orange-500/30 text-xs font-bold text-orange-200 transition">🔥 Cháy Quá</button>
+        </div>
+
+        <div id="starVotePanel" class="w-full max-w-md rounded-2xl bg-[#0d081d]/70 border border-white/10 p-3.5">
+          <p id="starVotePrompt" class="text-xs font-bold text-slate-300 mb-2">Chấm điểm độ giống & độ lầy (1–5 sao):</p>
+          <div id="starButtons" class="flex items-center justify-center gap-2 sm:gap-3">
+            <button data-star="1" type="button" class="star-btn text-3xl sm:text-4xl text-slate-600 hover:text-[#ffd166]">★</button>
+            <button data-star="2" type="button" class="star-btn text-3xl sm:text-4xl text-slate-600 hover:text-[#ffd166]">★</button>
+            <button data-star="3" type="button" class="star-btn text-3xl sm:text-4xl text-slate-600 hover:text-[#ffd166]">★</button>
+            <button data-star="4" type="button" class="star-btn text-3xl sm:text-4xl text-slate-600 hover:text-[#ffd166]">★</button>
+            <button data-star="5" type="button" class="star-btn text-3xl sm:text-4xl text-slate-600 hover:text-[#ffd166]">★</button>
+          </div>
+          <p id="starVoteChosen" class="text-xs font-bold text-[#2ee59d] mt-1.5 h-4"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 5: ROUND STANDINGS ==================== -->
+    <section id="viewRoundResult" class="hidden flex-1 flex flex-col justify-center gap-5 stage-pop">
+      <div class="glass-card rounded-3xl p-6 max-w-2xl w-full mx-auto flex flex-col gap-4">
+        <div class="text-center">
+          <span class="px-3 py-1 rounded-full bg-[#ffd166]/20 text-[#ffd166] text-xs font-black">TỔNG KẾT ROUND</span>
+          <h2 id="roundResultTitle" class="text-2xl font-black text-white mt-2">Bảng Xếp Hạng Tạm Thời</h2>
+        </div>
+        <div id="roundStandingsList" class="space-y-2.5"></div>
+        <div class="flex items-center justify-between pt-2 border-t border-white/10">
+          <span id="nextRoundCountdown" class="text-xs font-bold text-slate-400">Tự động sang round tiếp theo sau 6s...</span>
+          <button id="btnNextRoundNow" type="button" class="hidden neon-btn px-5 py-2.5 rounded-2xl bg-gradient-to-r from-[#2ee59d] to-[#00e5ff] text-[#070412] font-black text-sm">Tiếp Tục Ngay ➡️</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 6: FINAL RESULTS ==================== -->
+    <section id="viewFinal" class="hidden flex-1 flex flex-col justify-center gap-5 stage-pop">
+      <div class="glass-card rounded-3xl p-6 sm:p-8 max-w-3xl w-full mx-auto flex flex-col gap-6">
+        <div class="text-center">
+          <span class="px-3 py-1 rounded-full bg-pink-500/20 border border-pink-500/40 text-pink-300 text-xs font-black">🏁 KẾT THÚC TRẬN ĐẤU</span>
+          <h2 class="text-3xl sm:text-4xl font-black text-white mt-2">Vinh Danh & Hình Phạt!</h2>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="rounded-2xl bg-gradient-to-br from-[#ffd166]/20 to-[#ff3d8b]/10 border border-[#ffd166]/40 p-5 text-center">
+            <div class="text-xs font-black uppercase tracking-wider text-[#ffd166]">👑 THÁNH NHÁI GIỌNG</div>
+            <div id="winnerName" class="text-2xl font-black text-white mt-3">---</div>
+            <div id="winnerScore" class="text-sm font-bold text-[#ffd166] mt-1">0 điểm</div>
+          </div>
+          <div class="rounded-2xl bg-gradient-to-br from-rose-500/20 to-purple-900/20 border border-rose-500/45 p-5 text-center">
+            <div class="text-xs font-black uppercase tracking-wider text-rose-400">💀 KẺ THUA CUỘC (THẤP NHẤT)</div>
+            <div id="loserName" class="text-2xl font-black text-white mt-3">---</div>
+            <div id="loserScore" class="text-sm font-bold text-rose-300 mt-1">0 điểm</div>
+          </div>
+        </div>
+
+        <div id="finalAwardsRow" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+        <div class="rounded-2xl bg-[#0d081d]/85 border border-rose-500/35 p-4 text-center">
+          <p class="text-xs font-bold uppercase tracking-wider text-rose-300 mb-1">🎲 Hình Phạt Dành Cho Người Thua</p>
+          <p id="punishmentText" class="text-base sm:text-lg font-extrabold text-white"></p>
+        </div>
+
+        <div id="finalLeaderboard" class="space-y-2"></div>
+
+        <div class="flex flex-wrap justify-center gap-3">
+          <button id="btnPlayAgain" type="button" class="hidden neon-btn px-7 py-3 rounded-2xl bg-gradient-to-r from-[#2ee59d] to-[#00e5ff] text-[#070412] font-black text-sm">🔄 Chơi Lại Ván Mới</button>
+          <button id="btnBackHomeFinal" type="button" class="neon-btn px-6 py-3 rounded-2xl bg-white/10 hover:bg-white/15 text-white font-bold text-sm">🏠 Về Trang Chủ</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    try {
+      if (!localStorage.getItem('mimic_clean_v114')) {
+        ['mimic_name', 'mimic_avatar', 'mimic_prefs_v2', 'mimic_prefs_v3', 'mimic_prefs_v4',
+         'mimic_char_v3', 'mimic_char_v4', 'mimic_persistent_id'].forEach(k => localStorage.removeItem(k));
+        localStorage.setItem('mimic_clean_v114', '1');
+      }
+    } catch (_) {}
+
+    const CHAR_COLORS = ['#ff3d8b', '#00e5ff', '#ffd166', '#2ee59d', '#a855f7', '#fb923c'];
+    const BRUSH_COLORS = ['#0f172a', '#ffffff', '#ff3d8b', '#00e5ff', '#ffd166', '#2ee59d', '#ef4444'];
+    const CHAR_BODIES = ['bean', 'box', 'chibi', 'robot'];
+    const CHAR_HATS = ['none', 'crown', 'cat', 'party', 'headphones', 'cap', 'halo', 'devil', 'wizard', 'ninja'];
+    const CHAR_ACCS = ['none', 'bowtie', 'cape', 'glasses', 'wings', 'tail', 'mic'];
+    const CHAR_AURAS = ['none', 'cyan', 'gold', 'pink'];
+    const BOT_NAMES = ['Bot Tí Nị', 'Bot Mèo Béo', 'Bot Khủng Long', 'Bot Đần Thối', 'Bot Lầy Lội', 'Bot Ca Sĩ'];
+    const MQTT_BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+    const TOPIC_PREFIX = 'mimicparty_vn_v114';
+    const DIR_TOPIC = `${TOPIC_PREFIX}/lobby_directory`;
+    const CHUNK_SIZE = 22000;
+
+    function getPersistentId() {
+      try {
+        let id = localStorage.getItem('mimic_persistent_id_v114');
+        if (!id) {
+          id = 'dev_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+          localStorage.setItem('mimic_persistent_id_v114', id);
+        }
+        return id;
+      } catch (_) {
+        return 'dev_' + Math.random().toString(36).slice(2, 10);
+      }
+    }
+
+    const CHALLENGES = [
+      { id: 'cat', cat: 'animal', tag: '🐾 ĐỘNG VẬT', title: 'Mèo kêu "Meo meo" kiểu nũng nịu', hint: 'Bắt đầu thấp, kéo dài và lên tông cao ở cuối!', tts: 'Meoww, meo meo', pitchBase: 520, contour: [0.4, 0.7, 0.9, 0.6, 0.85, 0.3], dur: 2.2, synthType: 'cat' },
+      { id: 'rooster', cat: 'animal', tag: '🐾 ĐỘNG VẬT', title: 'Gà trống gáy sáng: Ò Ó O O...', hint: 'Kéo hơi thật dài ở chữ O cuối rồi tụt giọng!', tts: 'Ò ó o o ò o', pitchBase: 460, contour: [0.3, 0.65, 0.95, 0.95, 0.7, 0.25], dur: 2.6, synthType: 'rooster' },
+      { id: 'dino', cat: 'animal', tag: '🦖 QUÁI VẬT', title: 'Khủng long T-Rex gầm vang rừng', hint: 'Giọng trầm gằn cổ họng, bung lực ở giữa!', tts: 'GRAAAAWRRR', pitchBase: 140, contour: [0.2, 0.85, 1.0, 0.9, 0.5, 0.2], dur: 2.4, synthType: 'roar' },
+      { id: 'siren', cat: 'animal', tag: '🚨 HIỆU ỨNG', title: 'Tiếng còi xe cứu thương: WEEE-OOO', hint: 'Lên xuống đều nhịp: Weee-ooo-weee-ooo!', tts: 'Weee ooo weee ooo', pitchBase: 600, contour: [0.9, 0.35, 0.9, 0.35, 0.9, 0.35], dur: 2.6, synthType: 'siren' },
+      { id: 'winxp', cat: 'animal', tag: '💻 CÔNG NGHỆ', title: 'Nhạc khởi động huyền thoại (Tíng tìn tinh)', hint: '4 nốt ngân vang: Đô - Rê - Mi - Sol!', tts: 'Ting tìn tinh tính', pitchBase: 523, contour: [0.4, 0.55, 0.75, 0.95, 0.95, 0.6], dur: 2.4, synthType: 'chime' },
+      { id: 'mosquito', cat: 'animal', tag: '🦟 CÔN TRÙNG', title: 'Tiếng muỗi vo ve bay sát tai', hint: 'Rung môi/lưỡi liên tục ở tần số cao: Vzzzzz!', tts: 'Vzzzzzzzzzz', pitchBase: 680, contour: [0.6, 0.75, 0.65, 0.85, 0.7, 0.8], dur: 2.4, synthType: 'buzz' },
+      { id: 'laser', cat: 'animal', tag: '🛸 SCI-FI', title: 'Súng laser vũ trụ bắn liên thanh', hint: 'Píu píu píu! Tụt cao độ thật nhanh mỗi phát!', tts: 'Píu píu píu', pitchBase: 760, contour: [0.95, 0.2, 0.95, 0.2, 0.95, 0.2], dur: 2.0, synthType: 'laser' },
+      { id: 'ghost', cat: 'animal', tag: '👻 KINH DỊ', title: 'Ma hú giữa đêm khuya: Húuuuuu...', hint: 'Rung giọng ma mị, lên xuống chậm rãi!', tts: 'Húuuuuuu', pitchBase: 360, contour: [0.3, 0.75, 0.5, 0.85, 0.4, 0.2], dur: 2.6, synthType: 'ghost' },
+      { id: 'villain', cat: 'meme', tag: '😈 PHẢN DIỆN', title: 'Cười phản diện: MWA-HA-HA-HA!', hint: 'Mở đầu trầm nguy hiểm, bật cười to dần!', tts: 'Mua ha ha ha ha!', pitchBase: 260, contour: [0.3, 0.5, 0.75, 0.9, 0.85, 0.4], dur: 2.5, synthType: 'laugh' },
+      { id: 'anime', cat: 'meme', tag: '⚡ ANIME', title: 'Hét chiêu cuối: KAME-HAME-HAAA!', hint: 'Tích lực 2 nhịp đầu, bung hết sức ở HAAA!', tts: 'Ka mê ha mê haaa!', pitchBase: 380, contour: [0.3, 0.45, 0.6, 0.95, 1.0, 0.85], dur: 2.6, synthType: 'power' },
+      { id: 'mc', cat: 'meme', tag: '🎤 MC SÂN KHẤU', title: 'MC hào hứng: "Xin chào tất cả các bạn!"', hint: 'Giọng vang, nhấn mạnh chữ "tất cả" và "bạn"!', tts: 'Xin chào tất cả các bạn!', pitchBase: 340, contour: [0.45, 0.7, 0.6, 0.9, 0.8, 0.5], dur: 2.4, synthType: 'speech' },
+      { id: 'baby', cat: 'meme', tag: '👶 NHẬP VAI', title: 'Giọng em bé đòi quà: "Không chịu đâuuuu!"', hint: 'Bóp giọng cao, dỗi hờn kéo dài cuối câu!', tts: 'Không chịu đâuuuu!', pitchBase: 580, contour: [0.6, 0.8, 0.7, 0.9, 0.95, 0.65], dur: 2.3, synthType: 'speech' },
+      { id: 'oldman', cat: 'meme', tag: '👴 NHẬP VAI', title: 'Ông cụ ho khụ khụ: "Thời của ta ngày xưa..."', hint: 'Giọng run run trầm khàn, chậm rãi!', tts: 'Thời của ta ngày xưa...', pitchBase: 175, contour: [0.35, 0.4, 0.3, 0.45, 0.35, 0.2], dur: 2.6, synthType: 'speech' },
+      { id: 'vendor', cat: 'meme', tag: '📣 RAO HÀNG', title: 'Tiếng rao đêm: "Ai bánh mì nóng giòn đê!"', hint: 'Lên giọng cao vút ở chữ "đê" và kéo dài!', tts: 'Ai bánh mì nóng giòn đê!', pitchBase: 410, contour: [0.4, 0.55, 0.7, 0.65, 0.95, 0.85], dur: 2.6, synthType: 'speech' },
+      { id: 'surprise', cat: 'meme', tag: '😱 BẤT NGỜ', title: 'Hốt hoảng: "Ối dồi ôi, toang thật rồi!"', hint: 'Giật mình cao vút ở "Ối dồi ôi"!', tts: 'Ối dồi ôi, toang thật rồi!', pitchBase: 450, contour: [0.85, 0.95, 0.5, 0.7, 0.6, 0.3], dur: 2.4, synthType: 'speech' },
+      { id: 'robot', cat: 'meme', tag: '🤖 NGƯỜI MÁY', title: 'Robot hết pin: "Đang... sập... nguồn..."', hint: 'Nói đều đều không cảm xúc, chậm dần rồi tắt!', tts: 'Đang sập nguồn', pitchBase: 220, contour: [0.6, 0.6, 0.45, 0.45, 0.25, 0.1], dur: 2.5, synthType: 'robot' },
+      { id: 'beatbox1', cat: 'music', tag: '🥁 BEATBOX', title: 'Beatbox cơ bản: Bùm - Tắc - Bùm Bùm - Tắc!', hint: 'Bùm trầm bằng môi, Tắc sắc gọn bằng lưỡi!', tts: 'Bùm tắc bùm bùm tắc', pitchBase: 190, contour: [0.8, 0.3, 0.9, 0.8, 0.3, 0.9], dur: 2.4, synthType: 'beatbox' },
+      { id: 'opera', cat: 'music', tag: '🎭 OPERA', title: 'Giọng ca Opera: "Lá la là lá laaaa~"', hint: 'Ngân rung (vibrato) cực mạnh ở nốt cao cuối!', tts: 'Lá la là lá laaaa', pitchBase: 540, contour: [0.4, 0.65, 0.5, 0.85, 0.98, 0.92], dur: 2.7, synthType: 'opera' },
+      { id: 'trumpet', cat: 'music', tag: '🎺 KÈN ĐỒNG', title: 'Kèn vào trận: Tèn ten tén ten!', hint: 'Dứt khoát, rộn ràng kiểu kèn cổ vũ!', tts: 'Tèn ten tén ten!', pitchBase: 440, contour: [0.45, 0.6, 0.85, 0.95, 0.95, 0.4], dur: 2.0, synthType: 'brass' },
+      { id: 'slide', cat: 'music', tag: '🎢 CAO ĐỘ', title: 'Tàu lượn siêu tốc: Wooooo-aaaa-eeee!', hint: 'Lướt giọng từ thấp lên đỉnh rồi tụt xuống!', tts: 'Woooo aaaa eeee', pitchBase: 380, contour: [0.2, 0.55, 0.98, 0.6, 0.25, 0.15], dur: 2.5, synthType: 'slide' }
+    ];
+
+    const TWISTS = [
+      { id: 'none', label: '' },
+      { id: 'double', label: '🔥 x2 ĐIỂM ROUND NÀY' },
+      { id: 'hide_curve', label: '🙈 MÙ SÓNG ÂM (Ẩn mẫu)' },
+      { id: 'fast', label: '⚡ TỐC ĐỘ 1.25x' }
+    ];
+
+    const PUNISHMENTS = [
+      'Nói chuyện bằng giọng em bé trong suốt 2 phút tiếp theo!',
+      'Hát một đoạn điệp khúc bất kỳ bằng giọng... vịt kêu (cạp cạp)!',
+      'Khen người đứng hạng Nhất 3 câu thật lòng không được cười!',
+      'Làm biểu cảm xấu nhất có thể và giữ nguyên 5 giây cho cả nhóm chụp!',
+      'Đọc một câu bất kỳ theo phong cách MC đám cưới miền Tây!',
+      'Gửi một icon kỳ quặc nhất vào nhóm chat chung kèm câu "Em nhớ mọi người"!',
+      'Thử làm tiếng gà gáy thật to và dõng dạc trong 3 giây!'
+    ];
+
+    const DEFAULT_PREFS = {
+      micGain: 1.2, noiseGate: 10, masterVol: 100, sfxVol: 80,
+      recDur: 6000, voiceFx: 'normal', autoPlay: true, enableTwists: true
+    };
+
+    const state = {
+      myId: getPersistentId(),
+      myName: '',
+      myChar: { color: '#ff3d8b', body: 'bean', hat: 'crown', acc: 'bowtie', aura: 'none', paintData: '', shirtData: '' },
+      roomCode: '',
+      isHost: false,
+      hostId: '',
+
+      dirClient: null,
+      publicRooms: {},
+      hostAdvertiseTimer: null,
+      heartbeatTimer: null,
+      playerLastSeen: {},
+      mqttClient: null,
+      mqttConnected: false,
+      sfxMuted: false,
+
+      prefs: { ...DEFAULT_PREFS },
+      settings: { rounds: 5, category: 'all', scoring: 'hybrid', onlyCustom: false },
+
+      customPack: [],
+      pendingBuffer: null,
+      pendingFilename: '',
+      chunkAssembler: {},
+
+      players: {},
+      phase: 'home',
+      currentRound: 0,
+      usedChallengeIds: [],
+      currentChallenge: null,
+      currentTwist: TWISTS[0],
+
+      submissions: {},
+      votes: {},
+      playbackOrder: [],
+      playbackIdx: 0,
+      mySubmittedThisRound: false,
+
+      leadInStart: 0,
+      recStartTime: 0,
+
+      lobbyMicOn: false,
+      mutedByHost: false,
+      lobbyMicRecorder: null,
+      lobbyMicInterval: null,
+
+      preview3d: null,
+      stage3d: null,
+      stageThrowables: [],
+      stageBannerText: '',
+      stageBannerColor: '#fff',
+      stageIsSinging: false,
+      stagePerformerX: -4.2,
+
+      audioCtx: null,
+      micStream: null,
+      micWorking: false,
+      isRecording: false,
+      mediaRecorder: null,
+      recordedChunks: [],
+      myLiveContour: [],
+      timerInterval: null,
+      animFrame: null,
+      testMicAnim: null,
+      punishment: ''
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const views = ['viewHome', 'viewLobby', 'viewPlay', 'viewVote', 'viewRoundResult', 'viewFinal'];
+
+    function showView(viewId) {
+      views.forEach(v => $(v).classList.toggle('hidden', v !== viewId));
+      $('btnLeaveRoom').classList.toggle('hidden', viewId === 'viewHome');
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = $('toastBox');
+      const el = document.createElement('div');
+      const colors = {
+        info: 'bg-[#181130] border-[#00e5ff]/40 text-slate-100',
+        success: 'bg-emerald-950/95 border-emerald-400/50 text-emerald-200',
+        warn: 'bg-amber-950/95 border-amber-400/50 text-amber-200',
+        error: 'bg-rose-950/95 border-rose-400/50 text-rose-200'
+      };
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-2xl border text-xs font-bold shadow-xl backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateY(8px)'; setTimeout(() => el.remove(), 300); }, 2800);
+    }
+
+    document.addEventListener('click', (e) => {
+      if (e.target && e.target.closest('button')) e.target.closest('button').blur();
+    });
+
+    // ==================== 3D CEL-SHADED CHARACTER BUILDER (1-FACE ROBLOX & SHIRT PAINT) ====================
+    let toonGradientTex = null;
+    function getToonGradient() {
+      if (toonGradientTex || typeof THREE === 'undefined') return toonGradientTex;
+      const data = new Uint8Array([95, 95, 95, 255, 185, 185, 185, 255, 255, 255, 255, 255]);
+      toonGradientTex = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
+      toonGradientTex.minFilter = THREE.NearestFilter;
+      toonGradientTex.magFilter = THREE.NearestFilter;
+      toonGradientTex.needsUpdate = true;
+      return toonGradientTex;
+    }
+
+    function makeToonMat(colorHex, tex = null) {
+      return new THREE.MeshToonMaterial({ color: tex ? 0xffffff : colorHex, map: tex || null, gradientMap: getToonGradient() });
+    }
+
+    function addOutline(mesh, scale = 1.07) {
+      const outline = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ color: 0x090514, side: THREE.BackSide }));
+      outline.scale.setScalar(scale);
+      mesh.add(outline);
+    }
+
+    function makeTextureFromCanvasOrUrl(liveCanvas, dataUrl) {
+      if (liveCanvas) return new THREE.CanvasTexture(liveCanvas);
+      if (dataUrl) {
+        const img = new Image();
+        const tex = new THREE.Texture(img);
+        img.onload = () => { tex.needsUpdate = true; };
+        img.src = dataUrl;
+        return tex;
+      }
+      return null;
+    }
+
+    function build3DCharacterGroup(charCfg, liveFaceCanvas = null, liveShirtCanvas = null) {
+      const cfg = charCfg || { color: '#ff3d8b', body: 'bean', hat: 'none', acc: 'none', aura: 'none', paintData: '', shirtData: '' };
+      const group = new THREE.Group();
+
+      const faceTex = makeTextureFromCanvasOrUrl(liveFaceCanvas, cfg.paintData);
+      const shirtTex = makeTextureFromCanvasOrUrl(liveShirtCanvas, cfg.shirtData);
+      const mainColor = new THREE.Color(cfg.color || '#ff3d8b');
+      const bodyType = cfg.body || 'bean';
+
+      // Body Mesh (supports shirt painting!)
+      let bodyGeo, bodyMat;
+      const solidBodyMat = makeToonMat(mainColor);
+      const frontShirtMat = shirtTex ? makeToonMat(0xffffff, shirtTex) : solidBodyMat;
+
+      if (bodyType === 'box') {
+        bodyGeo = new THREE.BoxGeometry(1.05, 0.95, 0.78);
+        // BoxGeometry: index 4 (+Z) is front ONLY -> 1-face shirt print!
+        bodyMat = [solidBodyMat, solidBodyMat, solidBodyMat, solidBodyMat, frontShirtMat, solidBodyMat];
+      } else if (bodyType === 'chibi') {
+        bodyGeo = new THREE.SphereGeometry(0.6, 18, 16);
+        bodyMat = frontShirtMat;
+      } else if (bodyType === 'robot') {
+        bodyGeo = new THREE.BoxGeometry(0.95, 0.98, 0.72);
+        bodyMat = [solidBodyMat, solidBodyMat, solidBodyMat, solidBodyMat, frontShirtMat, solidBodyMat];
+      } else {
+        bodyGeo = new THREE.CylinderGeometry(0.56, 0.62, 0.95, 20);
+        bodyMat = frontShirtMat;
+      }
+
+      const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+      bodyMesh.position.y = bodyType === 'chibi' ? 0.58 : 0.68;
+      if (bodyType === 'chibi' || bodyType === 'bean') bodyMesh.rotation.y = -Math.PI / 2;
+      addOutline(bodyMesh, 1.07);
+      group.add(bodyMesh);
+
+      // Head Mesh (Roblox box uses 6-material array so ONLY front face +Z has the face texture!)
+      const solidHeadMat = makeToonMat(mainColor);
+      const frontFaceMat = faceTex ? makeToonMat(0xffffff, faceTex) : solidHeadMat;
+      let headGeo, headMat;
+      if (bodyType === 'box' || bodyType === 'robot') {
+        headGeo = new THREE.BoxGeometry(1.06, 1.0, 1.0);
+        headMat = [solidHeadMat, solidHeadMat, solidHeadMat, solidHeadMat, frontFaceMat, solidHeadMat];
+      } else {
+        headGeo = new THREE.SphereGeometry(0.62, 24, 20);
+        headMat = frontFaceMat;
+      }
+      const headMesh = new THREE.Mesh(headGeo, headMat);
+      headMesh.position.y = bodyType === 'chibi' ? 1.25 : 1.38;
+      if (bodyType !== 'box' && bodyType !== 'robot') headMesh.rotation.y = -Math.PI / 2;
+      addOutline(headMesh, 1.06);
+      group.add(headMesh);
+
+      group.userData.faceTex = faceTex;
+      group.userData.shirtTex = shirtTex;
+
+      // Legs
+      const legGeo = (bodyType === 'box' || bodyType === 'robot') ? new THREE.BoxGeometry(0.32, 0.44, 0.36) : new THREE.CylinderGeometry(0.14, 0.12, 0.42, 12);
+      const legMat = makeToonMat(0xe2e8f0);
+      const leftLeg = new THREE.Mesh(legGeo, legMat); leftLeg.position.set(-0.24, 0.21, 0); addOutline(leftLeg, 1.12);
+      const rightLeg = new THREE.Mesh(legGeo, legMat); rightLeg.position.set(0.24, 0.21, 0); addOutline(rightLeg, 1.12);
+      group.add(leftLeg, rightLeg);
+      group.userData.leftLeg = leftLeg; group.userData.rightLeg = rightLeg;
+
+      const headTop = bodyType === 'chibi' ? 1.88 : 2.02;
+
+      // Hats
+      if (cfg.hat === 'crown') {
+        const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.28, 0.3, 6), makeToonMat(0xffd166));
+        crown.position.y = headTop + 0.06; addOutline(crown, 1.09); group.add(crown);
+      } else if (cfg.hat === 'cat') {
+        const earGeo = new THREE.ConeGeometry(0.18, 0.36, 4);
+        const e1 = new THREE.Mesh(earGeo, makeToonMat(mainColor)); e1.position.set(-0.36, headTop, 0); e1.rotation.z = 0.35;
+        const e2 = new THREE.Mesh(earGeo, makeToonMat(mainColor)); e2.position.set(0.36, headTop, 0); e2.rotation.z = -0.35;
+        addOutline(e1, 1.12); addOutline(e2, 1.12); group.add(e1, e2);
+      } else if (cfg.hat === 'party') {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.55, 16), makeToonMat(0x00e5ff));
+        cone.position.y = headTop + 0.16; addOutline(cone, 1.09); group.add(cone);
+      } else if (cfg.hat === 'headphones') {
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.07, 8, 24, Math.PI), makeToonMat(0x38bdf8));
+        band.position.y = headTop - 0.58; group.add(band);
+      } else if (cfg.hat === 'cap') {
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.54, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), makeToonMat(0x3b82f6));
+        cap.position.y = headTop - 0.14;
+        const brim = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.07, 0.45), makeToonMat(0x1d4ed8));
+        brim.position.set(0, headTop - 0.14, 0.5); group.add(cap, brim);
+      } else if (cfg.hat === 'halo') {
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.05, 8, 24), makeToonMat(0xfde047));
+        halo.rotation.x = Math.PI / 2; halo.position.y = headTop + 0.18; group.add(halo);
+      } else if (cfg.hat === 'devil') {
+        const hGeo = new THREE.ConeGeometry(0.12, 0.38, 10);
+        const h1 = new THREE.Mesh(hGeo, makeToonMat(0xef4444)); h1.position.set(-0.32, headTop, 0); h1.rotation.z = 0.3;
+        const h2 = new THREE.Mesh(hGeo, makeToonMat(0xef4444)); h2.position.set(0.32, headTop, 0); h2.rotation.z = -0.3;
+        group.add(h1, h2);
+      } else if (cfg.hat === 'wizard') {
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.06, 16), makeToonMat(0x7c3aed));
+        brim.position.y = headTop - 0.05;
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.72, 16), makeToonMat(0x7c3aed));
+        cone.position.y = headTop + 0.3; addOutline(cone, 1.08); group.add(brim, cone);
+      } else if (cfg.hat === 'ninja') {
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.63, 0.63, 0.18, 20), makeToonMat(0x1e293b));
+        band.position.y = headTop - 0.34;
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.08), makeToonMat(0xcbd5e1));
+        plate.position.set(0, headTop - 0.34, 0.61); group.add(band, plate);
+      }
+
+      // Accessories
+      if (cfg.acc === 'bowtie') {
+        const bow = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.12), makeToonMat(0xff2e63));
+        bow.position.set(0, 0.96, 0.58); addOutline(bow, 1.1); group.add(bow);
+      } else if (cfg.acc === 'cape') {
+        const cape = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.85, 0.08), makeToonMat(0xe11d48));
+        cape.position.set(0, 0.68, -0.62); cape.rotation.x = 0.18; addOutline(cape, 1.08); group.add(cape);
+      } else if (cfg.acc === 'glasses') {
+        const gl = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.22, 0.12), makeToonMat(0x020617));
+        gl.position.set(0, headTop - 0.56, 0.6); group.add(gl);
+      } else if (cfg.acc === 'wings') {
+        const wGeo = new THREE.BoxGeometry(0.55, 0.7, 0.06);
+        const w1 = new THREE.Mesh(wGeo, makeToonMat(0xf8fafc)); w1.position.set(-0.62, 0.88, -0.45); w1.rotation.y = -0.4;
+        const w2 = new THREE.Mesh(wGeo, makeToonMat(0xf8fafc)); w2.position.set(0.62, 0.88, -0.45); w2.rotation.y = 0.4;
+        addOutline(w1, 1.08); addOutline(w2, 1.08); group.add(w1, w2);
+      } else if (cfg.acc === 'tail') {
+        const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.7, 8), makeToonMat(mainColor));
+        tail.position.set(0, 0.45, -0.7); tail.rotation.x = -0.8; group.add(tail);
+      } else if (cfg.acc === 'mic') {
+        const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.4, 8), makeToonMat(0x1e293b));
+        stick.position.set(0.68, 0.72, 0.3); stick.rotation.z = -0.4;
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), makeToonMat(0xffd166));
+        ball.position.set(0.76, 0.9, 0.3); group.add(stick, ball);
+      }
+
+      // Aura Ring
+      if (cfg.aura && cfg.aura !== 'none') {
+        const auraCol = cfg.aura === 'cyan' ? 0x00e5ff : cfg.aura === 'gold' ? 0xffd166 : 0xff3d8b;
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.05, 8, 28), new THREE.MeshBasicMaterial({ color: auraCol }));
+        ring.rotation.x = Math.PI / 2; ring.position.y = 0.06; group.add(ring);
+      }
+
+      return group;
+    }
+
+    // ==================== DUAL FACE & SHIRT PAINT PAD ====================
+    const faceCanvasOffscreen = document.createElement('canvas'); faceCanvasOffscreen.width = 128; faceCanvasOffscreen.height = 128;
+    const shirtCanvasOffscreen = document.createElement('canvas'); shirtCanvasOffscreen.width = 128; shirtCanvasOffscreen.height = 128;
+
+    let activePaintTab = 'face'; // 'face' | 'shirt'
+    let activeBrushColor = '#0f172a';
+    let paintTool = 'brush';
+    let brushSize = 5;
+    let isPainting = false;
+    let paintHistory = [];
+
+    function getActiveOffscreen() { return activePaintTab === 'face' ? faceCanvasOffscreen : shirtCanvasOffscreen; }
+
+    function syncVisiblePaintCanvas() {
+      const vis = $('paintCanvas');
+      const vctx = vis.getContext('2d');
+      vctx.clearRect(0, 0, vis.width, vis.height);
+      vctx.drawImage(getActiveOffscreen(), 0, 0);
+      if (state.preview3d && state.preview3d.charGroup) {
+        if (state.preview3d.charGroup.userData.faceTex) state.preview3d.charGroup.userData.faceTex.needsUpdate = true;
+        if (state.preview3d.charGroup.userData.shirtTex) state.preview3d.charGroup.userData.shirtTex.needsUpdate = true;
+      }
+    }
+
+    function pushPaintHistory() {
+      paintHistory.push({ tab: activePaintTab, data: getActiveOffscreen().toDataURL('image/png') });
+      if (paintHistory.length > 15) paintHistory.shift();
+    }
+
+    function drawDefaultFace(ctx, w, h) {
+      ctx.fillStyle = state.myChar.color || '#ff3d8b';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(w * 0.4, h * 0.45, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(w * 0.6, h * 0.45, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(w * 0.5, h * 0.54, 10, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+    }
+
+    function drawDefaultShirt(ctx, w, h) {
+      ctx.fillStyle = state.myChar.color || '#ff3d8b';
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    function savePaintToChar() {
+      try {
+        state.myChar.paintData = faceCanvasOffscreen.toDataURL('image/png');
+        state.myChar.shirtData = shirtCanvasOffscreen.toDataURL('image/png');
+      } catch (_) {}
+    }
+
+    function initPaintPad() {
+      const fctx = faceCanvasOffscreen.getContext('2d');
+      const sctx = shirtCanvasOffscreen.getContext('2d');
+
+      if (state.myChar.paintData) {
+        const img = new Image();
+        img.onload = () => { fctx.drawImage(img, 0, 0, 128, 128); syncVisiblePaintCanvas(); };
+        img.src = state.myChar.paintData;
+      } else drawDefaultFace(fctx, 128, 128);
+
+      if (state.myChar.shirtData) {
+        const img2 = new Image();
+        img2.onload = () => { sctx.drawImage(img2, 0, 0, 128, 128); syncVisiblePaintCanvas(); };
+        img2.src = state.myChar.shirtData;
+      } else drawDefaultShirt(sctx, 128, 128);
+
+      savePaintToChar();
+      syncVisiblePaintCanvas();
+
+      const bc = $('brushColors'); bc.innerHTML = '';
+      BRUSH_COLORS.forEach(col => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `w-4 h-4 rounded-full border ${activeBrushColor === col ? 'border-[#00e5ff] scale-125' : 'border-slate-500'}`;
+        b.style.backgroundColor = col;
+        b.addEventListener('click', () => { activeBrushColor = col; $('brushColorWheel').value = col; setPaintTool('brush'); initBrushButtonsOnly(); });
+        bc.appendChild(b);
+      });
+
+      const vis = $('paintCanvas');
+      const getPos = (e) => {
+        const r = vis.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: ((clientX - r.left) / r.width) * 128, y: ((clientY - r.top) / r.height) * 128 };
+      };
+
+      const paintAt = (e) => {
+        if (!isPainting) return;
+        e.preventDefault();
+        const { x, y } = getPos(e);
+        const targetCtx = getActiveOffscreen().getContext('2d');
+        targetCtx.fillStyle = paintTool === 'eraser' ? (state.myChar.color || '#ff3d8b') : activeBrushColor;
+        targetCtx.beginPath(); targetCtx.arc(x, y, brushSize, 0, Math.PI * 2); targetCtx.fill();
+        syncVisiblePaintCanvas();
+      };
+
+      const startPaint = (e) => {
+        pushPaintHistory();
+        if (paintTool === 'bucket') {
+          const targetCtx = getActiveOffscreen().getContext('2d');
+          targetCtx.fillStyle = activeBrushColor;
+          targetCtx.fillRect(0, 0, 128, 128);
+          syncVisiblePaintCanvas(); savePaintToChar();
+          return;
+        }
+        isPainting = true; paintAt(e);
+      };
+
+      vis.onmousedown = startPaint;
+      vis.onmousemove = paintAt;
+      window.addEventListener('mouseup', () => { if (isPainting) { isPainting = false; savePaintToChar(); } });
+      vis.ontouchstart = startPaint;
+      vis.ontouchmove = paintAt;
+      vis.ontouchend = () => { if (isPainting) { isPainting = false; savePaintToChar(); } };
+    }
+
+    $('tabPaintFace').addEventListener('click', () => {
+      activePaintTab = 'face';
+      $('tabPaintFace').className = 'py-1 rounded-lg bg-[#00e5ff] text-[#070412]';
+      $('tabPaintShirt').className = 'py-1 rounded-lg text-slate-300 hover:text-white';
+      syncVisiblePaintCanvas();
+    });
+    $('tabPaintShirt').addEventListener('click', () => {
+      activePaintTab = 'shirt';
+      $('tabPaintShirt').className = 'py-1 rounded-lg bg-[#00e5ff] text-[#070412]';
+      $('tabPaintFace').className = 'py-1 rounded-lg text-slate-300 hover:text-white';
+      syncVisiblePaintCanvas();
+    });
+
+    function setPaintTool(tool) {
+      paintTool = tool;
+      ['toolBrush', 'toolEraser', 'toolBucket'].forEach(id => {
+        const active = (id === 'toolBrush' && tool === 'brush') || (id === 'toolEraser' && tool === 'eraser') || (id === 'toolBucket' && tool === 'bucket');
+        $(id).className = active ? 'px-2 py-1 rounded-lg bg-[#00e5ff] text-[#070412] font-black' : 'px-2 py-1 rounded-lg bg-white/10 text-white font-bold';
+      });
+    }
+
+    $('toolBrush').addEventListener('click', () => setPaintTool('brush'));
+    $('toolEraser').addEventListener('click', () => setPaintTool('eraser'));
+    $('toolBucket').addEventListener('click', () => setPaintTool('bucket'));
+    $('rngBrushSize').addEventListener('input', (e) => { brushSize = parseInt(e.target.value, 10) || 5; });
+    $('brushColorWheel').addEventListener('input', (e) => { activeBrushColor = e.target.value; setPaintTool('brush'); });
+
+    $('btnUndoPaint').addEventListener('click', () => {
+      if (paintHistory.length === 0) return;
+      const prev = paintHistory.pop();
+      const target = prev.tab === 'face' ? faceCanvasOffscreen : shirtCanvasOffscreen;
+      const img = new Image();
+      img.onload = () => {
+        target.getContext('2d').drawImage(img, 0, 0, 128, 128);
+        syncVisiblePaintCanvas(); savePaintToChar();
+      };
+      img.src = prev.data;
+    });
+
+    document.querySelectorAll('.stamp-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        pushPaintHistory();
+        const tctx = getActiveOffscreen().getContext('2d');
+        tctx.font = '32px sans-serif'; tctx.textAlign = 'center'; tctx.textBaseline = 'middle';
+        tctx.fillText(btn.getAttribute('data-stamp'), 64, 62);
+        syncVisiblePaintCanvas(); savePaintToChar();
+      });
+    });
+
+    function initBrushButtonsOnly() {
+      $('brushColors').querySelectorAll('button').forEach((b, idx) => {
+        b.className = `w-4 h-4 rounded-full border ${activeBrushColor === BRUSH_COLORS[idx] ? 'border-[#00e5ff] scale-125' : 'border-slate-500'}`;
+      });
+    }
+
+    $('btnClearPaint').addEventListener('click', () => {
+      pushPaintHistory();
+      if (activePaintTab === 'face') drawDefaultFace(faceCanvasOffscreen.getContext('2d'), 128, 128);
+      else drawDefaultShirt(shirtCanvasOffscreen.getContext('2d'), 128, 128);
+      syncVisiblePaintCanvas(); savePaintToChar();
+    });
+
+    // ==================== 3D PREVIEW RENDERER ====================
+    function init3DPreview() {
+      if (typeof THREE === 'undefined') return;
+      const canvas = $('char3dPreview'); if (!canvas) return;
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      renderer.setSize(180, 180, false);
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 50);
+      camera.position.set(0, 1.35, 3.8);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+      const dir = new THREE.DirectionalLight(0xffffff, 0.85); dir.position.set(2, 4, 3); scene.add(dir);
+
+      let charGroup = build3DCharacterGroup(state.myChar, faceCanvasOffscreen, shirtCanvasOffscreen);
+      scene.add(charGroup);
+
+      let rotY = 0, dragging = false, lastX = 0;
+      canvas.onmousedown = (e) => { dragging = true; lastX = e.clientX; };
+      window.addEventListener('mousemove', (e) => { if (dragging) { rotY += (e.clientX - lastX) * 0.02; lastX = e.clientX; } });
+      window.addEventListener('mouseup', () => { dragging = false; });
+
+      state.preview3d = {
+        renderer, scene, camera, charGroup,
+        rebuild: () => {
+          scene.remove(charGroup);
+          charGroup = build3DCharacterGroup(state.myChar, faceCanvasOffscreen, shirtCanvasOffscreen);
+          scene.add(charGroup);
+          state.preview3d.charGroup = charGroup;
+        }
+      };
+
+      const anim = () => {
+        requestAnimationFrame(anim);
+        if (!$('viewHome').classList.contains('hidden')) {
+          if (!dragging) rotY += 0.008;
+          charGroup.rotation.y = rotY;
+          renderer.render(scene, camera);
+        }
+      };
+      anim();
+    }
+
+    function initCostumeStudio() {
+      const cp = $('colorPicker'); cp.innerHTML = '';
+      CHAR_COLORS.forEach(col => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `w-5 h-5 rounded-full border-2 transition ${state.myChar.color === col ? 'border-white scale-115' : 'border-transparent opacity-80'}`;
+        b.style.backgroundColor = col;
+        b.addEventListener('click', () => {
+          playSfx('click');
+          state.myChar.color = col; $('bodyColorWheel').value = col;
+          drawDefaultFace(faceCanvasOffscreen.getContext('2d'), 128, 128);
+          drawDefaultShirt(shirtCanvasOffscreen.getContext('2d'), 128, 128);
+          syncVisiblePaintCanvas(); savePaintToChar(); initCostumeStudio();
+          if (state.preview3d) state.preview3d.rebuild();
+        });
+        cp.appendChild(b);
+      });
+      $('bodyColorWheel').value = state.myChar.color;
+      $('selCharBody').value = state.myChar.body || 'bean';
+      $('selCharHat').value = state.myChar.hat || 'crown';
+      $('selCharAcc').value = state.myChar.acc || 'bowtie';
+      $('selCharAura').value = state.myChar.aura || 'none';
+    }
+
+    $('bodyColorWheel').addEventListener('input', (e) => {
+      state.myChar.color = e.target.value;
+      drawDefaultFace(faceCanvasOffscreen.getContext('2d'), 128, 128);
+      drawDefaultShirt(shirtCanvasOffscreen.getContext('2d'), 128, 128);
+      syncVisiblePaintCanvas(); savePaintToChar();
+      if (state.preview3d) state.preview3d.rebuild();
+    });
+    $('selCharBody').addEventListener('change', (e) => { state.myChar.body = e.target.value; if (state.preview3d) state.preview3d.rebuild(); });
+    $('selCharHat').addEventListener('change', (e) => { state.myChar.hat = e.target.value; if (state.preview3d) state.preview3d.rebuild(); });
+    $('selCharAcc').addEventListener('change', (e) => { state.myChar.acc = e.target.value; if (state.preview3d) state.preview3d.rebuild(); });
+    $('selCharAura').addEventListener('change', (e) => { state.myChar.aura = e.target.value; if (state.preview3d) state.preview3d.rebuild(); });
+
+    $('btnRandomChar').addEventListener('click', () => {
+      playSfx('click');
+      state.myChar.color = CHAR_COLORS[Math.floor(Math.random() * CHAR_COLORS.length)];
+      state.myChar.body = CHAR_BODIES[Math.floor(Math.random() * CHAR_BODIES.length)];
+      state.myChar.hat = CHAR_HATS[Math.floor(Math.random() * CHAR_HATS.length)];
+      state.myChar.acc = CHAR_ACCS[Math.floor(Math.random() * CHAR_ACCS.length)];
+      state.myChar.aura = CHAR_AURAS[Math.floor(Math.random() * CHAR_AURAS.length)];
+      drawDefaultFace(faceCanvasOffscreen.getContext('2d'), 128, 128);
+      drawDefaultShirt(shirtCanvasOffscreen.getContext('2d'), 128, 128);
+      syncVisiblePaintCanvas(); savePaintToChar(); initCostumeStudio();
+      if (state.preview3d) state.preview3d.rebuild();
+    });
+
+    // ==================== PREFS & SETTINGS ====================
+    function loadPrefs() {
+      try {
+        const raw = localStorage.getItem('mimic_prefs_v114');
+        if (raw) state.prefs = { ...DEFAULT_PREFS, ...JSON.parse(raw) };
+      } catch (_) {}
+      syncSettingsUI();
+    }
+
+    function savePrefs() {
+      try { localStorage.setItem('mimic_prefs_v114', JSON.stringify(state.prefs)); } catch (_) {}
+      $('homeMicGainBadge').textContent = state.prefs.micGain.toFixed(1) + 'x';
+    }
+
+    function syncSettingsUI() {
+      $('rngMicGain').value = state.prefs.micGain; $('lblMicGain').textContent = state.prefs.micGain.toFixed(1) + 'x';
+      $('rngNoiseGate').value = state.prefs.noiseGate; $('lblNoiseGate').textContent = state.prefs.noiseGate + '%';
+      $('rngMasterVol').value = state.prefs.masterVol; $('lblMasterVol').textContent = state.prefs.masterVol + '%';
+      $('rngSfxVol').value = state.prefs.sfxVol; $('lblSfxVol').textContent = state.prefs.sfxVol + '%';
+      $('selRecDur').value = String(state.prefs.recDur);
+      $('selVoiceFx').value = state.prefs.voiceFx;
+      $('chkAutoPlay').checked = state.prefs.autoPlay;
+      $('chkTwists').checked = state.prefs.enableTwists;
+      $('homeMicGainBadge').textContent = state.prefs.micGain.toFixed(1) + 'x';
+    }
+
+    $('btnOpenSettings').addEventListener('click', () => { playSfx('click'); syncSettingsUI(); $('settingsModal').classList.remove('hidden'); });
+    $('btnCloseSettings').addEventListener('click', () => { $('settingsModal').classList.add('hidden'); });
+    $('rngMicGain').addEventListener('input', (e) => { $('lblMicGain').textContent = parseFloat(e.target.value).toFixed(1) + 'x'; });
+    $('rngNoiseGate').addEventListener('input', (e) => { $('lblNoiseGate').textContent = e.target.value + '%'; });
+    $('rngMasterVol').addEventListener('input', (e) => { $('lblMasterVol').textContent = e.target.value + '%'; });
+    $('rngSfxVol').addEventListener('input', (e) => { $('lblSfxVol').textContent = e.target.value + '%'; });
+
+    $('btnResetSettings').addEventListener('click', () => { state.prefs = { ...DEFAULT_PREFS }; syncSettingsUI(); savePrefs(); showToast('Đã khôi phục cài đặt!', 'info'); });
+    $('btnSaveSettings').addEventListener('click', () => {
+      state.prefs.micGain = parseFloat($('rngMicGain').value) || 1.2;
+      state.prefs.noiseGate = parseInt($('rngNoiseGate').value, 10) || 0;
+      state.prefs.masterVol = parseInt($('rngMasterVol').value, 10) || 100;
+      state.prefs.sfxVol = parseInt($('rngSfxVol').value, 10) || 80;
+      state.prefs.recDur = parseInt($('selRecDur').value, 10) || 6000;
+      state.prefs.voiceFx = $('selVoiceFx').value || 'normal';
+      state.prefs.autoPlay = $('chkAutoPlay').checked;
+      state.prefs.enableTwists = $('chkTwists').checked;
+      savePrefs(); $('settingsModal').classList.add('hidden'); showToast('Đã lưu cài đặt!', 'success');
+    });
+
+    // ==================== WEB AUDIO SFX ====================
+    function getAudioCtx() {
+      if (!state.audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) state.audioCtx = new AC();
+      }
+      if (state.audioCtx && state.audioCtx.state === 'suspended') state.audioCtx.resume().catch(() => {});
+      return state.audioCtx;
+    }
+
+    function playSfx(type) {
+      if (state.sfxMuted || state.prefs.sfxVol <= 0) return;
+      const ctx = getAudioCtx(); if (!ctx) return;
+      const vol = (state.prefs.sfxVol / 100) * 0.22;
+      const now = ctx.currentTime;
+
+      if (type === 'cheer') {
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+          const o = ctx.createOscillator(); const g = ctx.createGain();
+          o.type = 'triangle'; o.frequency.setValueAtTime(freq, now + i * 0.06);
+          g.gain.setValueAtTime(vol * 0.7, now + i * 0.06); g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.45);
+          o.connect(g); g.connect(ctx.destination); o.start(now + i * 0.06); o.stop(now + i * 0.06 + 0.46);
+        });
+        return;
+      }
+      if (type === 'groan') {
+        [240, 215, 185].forEach((freq, i) => {
+          const o = ctx.createOscillator(); const g = ctx.createGain(); const f = ctx.createBiquadFilter();
+          o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.setValueAtTime(520, now);
+          o.frequency.setValueAtTime(freq, now); o.frequency.linearRampToValueAtTime(freq * 0.72, now + 0.85);
+          g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(vol * 0.35, now + 0.12);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+          o.connect(f); f.connect(g); g.connect(ctx.destination); o.start(now + i * 0.03); o.stop(now + 0.92);
+        });
+        return;
+      }
+
+      const osc = ctx.createOscillator(); const gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      if (type === 'click') {
+        osc.type = 'sine'; osc.frequency.setValueAtTime(620, now); osc.frequency.exponentialRampToValueAtTime(920, now + 0.06);
+        gain.gain.setValueAtTime(vol * 0.6, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.start(now); osc.stop(now + 0.08);
+      } else if (type === 'startRec') {
+        osc.type = 'sine'; osc.frequency.setValueAtTime(523, now); osc.frequency.setValueAtTime(784, now + 0.08);
+        gain.gain.setValueAtTime(vol, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.start(now); osc.stop(now + 0.23);
+      } else if (type === 'star') {
+        osc.type = 'sine'; osc.frequency.setValueAtTime(880, now); osc.frequency.exponentialRampToValueAtTime(1320, now + 0.1);
+        gain.gain.setValueAtTime(vol * 0.8, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.start(now); osc.stop(now + 0.13);
+      } else if (type === 'fanfare') {
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+          const o = ctx.createOscillator(); const g = ctx.createGain();
+          o.type = 'triangle'; o.frequency.setValueAtTime(freq, now + i * 0.09);
+          g.gain.setValueAtTime(vol * 0.9, now + i * 0.09); g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.35);
+          o.connect(g); g.connect(ctx.destination); o.start(now + i * 0.09); o.stop(now + i * 0.09 + 0.36);
+        });
+      } else if (type === 'loser') {
+        [392, 370, 349, 311].forEach((freq, i) => {
+          const o = ctx.createOscillator(); const g = ctx.createGain();
+          o.type = 'sawtooth'; o.frequency.setValueAtTime(freq, now + i * 0.25);
+          if (i === 3) o.frequency.linearRampToValueAtTime(260, now + i * 0.25 + 0.6);
+          g.gain.setValueAtTime(vol * 0.5, now + i * 0.25); g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.25 + (i === 3 ? 0.65 : 0.22));
+          o.connect(g); g.connect(ctx.destination); o.start(now + i * 0.25); o.stop(now + i * 0.25 + 0.66);
+        });
+      }
+    }
+
+    // ==================== AUDIO PLAYBACK & SYNTHESIZER ====================
+    function playAudioDataUrl(dataUrl, playbackRate = 1.0) {
+      return new Promise((resolve) => {
+        const audio = new Audio(dataUrl);
+        audio.volume = Math.min(1, Math.max(0.05, state.prefs.masterVol / 100));
+        audio.playbackRate = playbackRate;
+        audio.onended = () => resolve(true);
+        audio.onerror = () => resolve(false);
+        audio.play().catch(() => resolve(false));
+      });
+    }
+
+    function playChallengeAudio(ch, pitchJitter = 1.0, speedJitter = 1.0) {
+      if (!ch) return;
+      if (ch.isCustom && ch.audioB64) {
+        playAudioDataUrl(ch.audioB64, (state.currentTwist && state.currentTwist.id === 'fast' ? 1.25 : 1.0) * speedJitter);
+        return;
+      }
+      const ctx = getAudioCtx(); if (!ctx) return;
+      const now = ctx.currentTime;
+      const rateMult = (state.currentTwist && state.currentTwist.id === 'fast') ? 0.8 : 1.0;
+      const dur = (ch.dur || 2.2) * speedJitter * rateMult;
+      const base = (ch.pitchBase || 400) * pitchJitter;
+      const contour = ch.contour || [0.4, 0.7, 0.9, 0.5];
+      const masterGainVal = (state.prefs.masterVol / 100) * 0.22;
+
+      const osc = ctx.createOscillator(); const osc2 = ctx.createOscillator();
+      const lfo = ctx.createOscillator(); const lfoGain = ctx.createGain();
+      const gain = ctx.createGain(); const filter = ctx.createBiquadFilter();
+
+      osc.type = ch.synthType === 'roar' || ch.synthType === 'buzz' ? 'sawtooth' : ch.synthType === 'robot' || ch.synthType === 'laser' ? 'square' : 'triangle';
+      osc2.type = 'sine'; filter.type = 'lowpass'; filter.frequency.setValueAtTime(1900, now);
+      lfo.frequency.setValueAtTime(ch.synthType === 'opera' ? 6.5 : 4.5, now);
+      lfoGain.gain.setValueAtTime((ch.synthType === 'opera' || ch.synthType === 'ghost') ? 18 : 4, now);
+      lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
+
+      const step = dur / Math.max(1, contour.length - 1);
+      contour.forEach((val, idx) => {
+        const t = now + idx * step; const f = Math.max(85, base * (0.55 + val * 1.15));
+        if (idx === 0) { osc.frequency.setValueAtTime(f, t); osc2.frequency.setValueAtTime(f * 1.5, t); }
+        else { osc.frequency.linearRampToValueAtTime(f, t); osc2.frequency.linearRampToValueAtTime(f * 1.5, t); }
+      });
+
+      gain.gain.setValueAtTime(0.001, now); gain.gain.linearRampToValueAtTime(masterGainVal, now + 0.08);
+      gain.gain.setValueAtTime(masterGainVal * 0.85, now + dur - 0.15); gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+      osc.connect(filter); osc2.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+      lfo.start(now); osc.start(now); osc2.start(now);
+      lfo.stop(now + dur + 0.05); osc.stop(now + dur + 0.05); osc2.stop(now + dur + 0.05);
+
+      if (ch.cat === 'meme' && 'speechSynthesis' in window && pitchJitter === 1.0) {
+        try {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(ch.tts);
+          u.lang = 'vi-VN'; u.volume = state.prefs.masterVol / 100;
+          u.rate = (state.currentTwist && state.currentTwist.id === 'fast') ? 1.25 : 1.0;
+          u.pitch = Math.min(2, Math.max(0.5, base / 350));
+          window.speechSynthesis.speak(u);
+        } catch (_) {}
+      }
+    }
+
+    // ==================== HOST-ONLY MP3 PACK ====================
+    function encodeWav12kMono(audioBuffer, startSec, maxDurSec) {
+      const targetRate = 12000; const srcRate = audioBuffer.sampleRate;
+      const startSample = Math.max(0, Math.floor(startSec * srcRate));
+      const endSample = Math.min(audioBuffer.length, startSample + Math.floor(maxDurSec * srcRate));
+      const srcLen = Math.max(1, endSample - startSample);
+      const ch0 = audioBuffer.getChannelData(0);
+      const ch1 = audioBuffer.numberOfChannels > 1 ? audioBuffer.getChannelData(1) : null;
+      const outLen = Math.max(1, Math.floor((srcLen / srcRate) * targetRate));
+      const pcm = new Int16Array(outLen);
+      const contour = []; const bucketSize = Math.max(1, Math.floor(outLen / 96));
+      let peakInBucket = 0;
+
+      for (let i = 0; i < outLen; i++) {
+        const srcIdx = startSample + Math.min(srcLen - 1, Math.floor((i / outLen) * srcLen));
+        const s = ch1 ? (ch0[srcIdx] + ch1[srcIdx]) * 0.5 : ch0[srcIdx];
+        const clamped = Math.max(-1, Math.min(1, s));
+        pcm[i] = clamped < 0 ? clamped * 0x8000 : clamped * 0x7FFF;
+        const abs = Math.abs(clamped);
+        if (abs > peakInBucket) peakInBucket = abs;
+        if ((i + 1) % bucketSize === 0 && contour.length < 96) { contour.push(Number(Math.min(1, peakInBucket * 1.35).toFixed(2))); peakInBucket = 0; }
+      }
+      while (contour.length < 24) contour.push(0.2);
+
+      const buf = new ArrayBuffer(44 + pcm.length * 2); const view = new DataView(buf);
+      const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+      writeStr(0, 'RIFF'); view.setUint32(4, 36 + pcm.length * 2, true);
+      writeStr(8, 'WAVE'); writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+      view.setUint32(24, targetRate, true); view.setUint32(28, targetRate * 2, true);
+      view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+      writeStr(36, 'data'); view.setUint32(40, pcm.length * 2, true);
+      for (let i = 0; i < pcm.length; i++) view.setInt16(44 + i * 2, pcm[i], true);
+      return { blob: new Blob([buf], { type: 'audio/wav' }), contour, dur: Number((outLen / targetRate).toFixed(1)) };
+    }
+
+    $('inputMp3File').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0]; e.target.value = '';
+      if (!file) return;
+      try {
+        showToast('Đang giải mã file âm thanh...', 'info');
+        const audioBuf = await getAudioCtx().decodeAudioData(await file.arrayBuffer());
+        state.pendingBuffer = audioBuf; state.pendingFilename = file.name.replace(/\.[^/.]+$/, '');
+        $('uploadFileName').textContent = `🎵 ${file.name} (${audioBuf.duration.toFixed(1)}s)`;
+        $('inputCustomTitle').value = state.pendingFilename.slice(0, 40);
+        $('rngTrimStart').max = String(Math.max(0, Math.floor((audioBuf.duration - 2.0) * 2) / 2));
+        $('rngTrimStart').value = '0'; $('lblTrimStart').textContent = '0s';
+        const defDur = Math.min(10, Math.max(2, Math.round(audioBuf.duration * 2) / 2));
+        $('rngTrimDur').value = String(defDur); $('lblTrimDur').textContent = defDur + 's';
+        $('customUploadPanel').classList.remove('hidden');
+      } catch (err) { showToast('Không đọc được file âm thanh này: ' + err.message, 'error'); }
+    });
+
+    $('rngTrimStart').addEventListener('input', (e) => { $('lblTrimStart').textContent = e.target.value + 's'; });
+    $('rngTrimDur').addEventListener('input', (e) => { $('lblTrimDur').textContent = e.target.value + 's'; });
+    $('btnCancelUpload').addEventListener('click', () => { state.pendingBuffer = null; $('customUploadPanel').classList.add('hidden'); });
+    $('btnPreviewTrim').addEventListener('click', async () => {
+      if (!state.pendingBuffer) return;
+      const { blob } = encodeWav12kMono(state.pendingBuffer, parseFloat($('rngTrimStart').value) || 0, parseFloat($('rngTrimDur').value) || 8);
+      playAudioDataUrl(await blobToBase64(blob));
+    });
+    $('btnConfirmUpload').addEventListener('click', async () => {
+      if (!state.pendingBuffer || !state.isHost) return;
+      playSfx('click');
+      const title = $('inputCustomTitle').value.trim() || state.pendingFilename || 'Âm thanh tự tải';
+      const { blob, contour, dur } = encodeWav12kMono(state.pendingBuffer, parseFloat($('rngTrimStart').value) || 0, parseFloat($('rngTrimDur').value) || 8);
+      const audioB64 = await blobToBase64(blob);
+      state.customPack.push({ id: 'cust_' + Date.now().toString(36), cat: 'custom', tag: '🎵 MP3 CHỦ PHÒNG', title, hint: `Âm thanh bí mật (${dur}s)`, isCustom: true, uploader: state.myName, audioB64, contour, dur });
+      state.pendingBuffer = null; $('customUploadPanel').classList.add('hidden');
+      renderCustomPack(); showToast(`Đã lưu "${title}" vào kho bí mật của Chủ phòng!`, 'success');
+    });
+
+    let customPromptRec = null;
+    $('btnRecCustomPrompt').addEventListener('click', async () => {
+      if (customPromptRec && customPromptRec.state === 'recording') { customPromptRec.stop(); return; }
+      try {
+        const stream = await ensureMic(); const ctx = getAudioCtx();
+        const src = ctx.createMediaStreamSource(stream);
+        const gainNode = ctx.createGain(); gainNode.gain.value = state.prefs.micGain;
+        const dest = ctx.createMediaStreamDestination(); src.connect(gainNode); gainNode.connect(dest);
+        const mr = new MediaRecorder(dest.stream); customPromptRec = mr; const chunks = [];
+        mr.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+        mr.onstop = async () => {
+          customPromptRec = null;
+          const audioBuf = await ctx.decodeAudioData(await new Blob(chunks, { type: mr.mimeType || 'audio/webm' }).arrayBuffer());
+          state.pendingBuffer = audioBuf; state.pendingFilename = `Giọng của ${state.myName}`;
+          $('uploadFileName').textContent = `🎙️ Bản thu của bạn (${audioBuf.duration.toFixed(1)}s)`;
+          $('inputCustomTitle').value = `Nhái giọng ${state.myName}`;
+          $('rngTrimStart').max = '0'; $('rngTrimStart').value = '0'; $('lblTrimStart').textContent = '0s';
+          const d = Math.min(10, Math.max(2, Math.round(audioBuf.duration * 2) / 2));
+          $('rngTrimDur').value = String(d); $('lblTrimDur').textContent = d + 's';
+          $('customUploadPanel').classList.remove('hidden'); $('btnRecCustomPrompt').textContent = '🎙️ Tự Thu Đề (10s)';
+        };
+        playSfx('startRec'); mr.start(); $('btnRecCustomPrompt').textContent = '⏹️ Dừng Thu...';
+        setTimeout(() => { if (mr.state === 'recording') mr.stop(); }, 10000);
+      } catch (err) { showToast('Không mở được mic để thu đề: ' + err.message, 'warn'); }
+    });
+
+    function renderCustomPack() {
+      $('hostMp3Panel').classList.toggle('hidden', !state.isHost);
+      if (!state.isHost) return;
+      $('customPackCount').textContent = state.customPack.length;
+      $('wrapOnlyCustom').classList.toggle('hidden', state.customPack.length === 0);
+      const list = $('customPackList'); list.innerHTML = '';
+      if (state.customPack.length === 0) { list.innerHTML = '<div class="col-span-full text-xs text-slate-500 italic py-2">Chưa có file MP3 nào.</div>'; return; }
+      state.customPack.forEach((item) => {
+        const card = document.createElement('div');
+        card.className = 'flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#0d081d]/75 border border-white/10';
+        card.innerHTML = `<div class="min-w-0"><div class="text-xs font-bold text-white truncate">${escapeHtml(item.title)}</div><div class="text-[10px] text-slate-400">${item.dur}s</div></div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button data-play-cust="${item.id}" type="button" class="px-2 py-1 rounded-lg bg-[#00e5ff]/15 text-[#00e5ff] text-xs font-bold">▶️</button>
+            <button data-del-cust="${item.id}" type="button" class="px-2 py-1 rounded-lg bg-rose-500/15 text-rose-300 text-xs font-bold">✕</button>
+          </div>`;
+        list.appendChild(card);
+      });
+      list.querySelectorAll('[data-play-cust]').forEach(btn => btn.addEventListener('click', () => {
+        const it = state.customPack.find(x => x.id === btn.getAttribute('data-play-cust'));
+        if (it) playAudioDataUrl(it.audioB64);
+      }));
+      list.querySelectorAll('[data-del-cust]').forEach(btn => btn.addEventListener('click', () => {
+        state.customPack = state.customPack.filter(x => x.id !== btn.getAttribute('data-del-cust')); renderCustomPack();
+      }));
+    }
+
+    $('chkOnlyCustom').addEventListener('change', (e) => {
+      state.settings.onlyCustom = e.target.checked;
+      sendNet('room_sync', { hostId: state.myId, settings: state.settings, players: state.players, phase: state.phase });
+    });
+
+    // ==================== LOBBY VOICE CHAT + HOST MUTE ====================
+    function stopLobbyMic() {
+      state.lobbyMicOn = false;
+      if (state.lobbyMicInterval) { clearInterval(state.lobbyMicInterval); state.lobbyMicInterval = null; }
+      if (state.lobbyMicRecorder && state.lobbyMicRecorder.state !== 'inactive') { try { state.lobbyMicRecorder.stop(); } catch (_) {} }
+      state.lobbyMicRecorder = null;
+      const btn = $('btnLobbyMic');
+      if (btn) {
+        btn.disabled = state.mutedByHost;
+        btn.textContent = state.mutedByHost ? '🔇 Bị Chủ phòng khóa mic' : '🎙️ Mic Phòng: TẮT';
+        btn.className = state.mutedByHost
+          ? 'px-4 py-2.5 rounded-2xl bg-rose-500/15 border border-rose-500/35 text-rose-300 font-bold text-sm cursor-not-allowed'
+          : 'neon-btn px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/20 text-slate-200 font-bold text-sm';
+      }
+    }
+
+    $('btnLobbyMic').addEventListener('click', async () => {
+      if (state.mutedByHost) { showToast('Chủ phòng đang khóa mic của bạn!', 'warn'); return; }
+      if (state.lobbyMicOn) { stopLobbyMic(); return; }
+      try {
+        const stream = await ensureMic();
+        state.lobbyMicOn = true;
+        $('btnLobbyMic').textContent = '🟢 Mic Phòng: BẬT';
+        $('btnLobbyMic').className = 'neon-btn pulse-ring px-4 py-2.5 rounded-2xl bg-emerald-500/25 border border-emerald-400 text-emerald-200 font-black text-sm';
+        const recordSlice = () => {
+          if (!state.lobbyMicOn || state.phase !== 'lobby' || state.mutedByHost) return;
+          const mr = new MediaRecorder(stream, { audioBitsPerSecond: 16000 });
+          state.lobbyMicRecorder = mr; const chunks = [];
+          mr.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+          mr.onstop = async () => {
+            if (!state.lobbyMicOn || state.phase !== 'lobby' || state.mutedByHost) return;
+            const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
+            if (blob.size > 800 && blob.size < 20000) sendNet('lobby_voice', { audioB64: await blobToBase64(blob) });
+          };
+          mr.start(); setTimeout(() => { if (mr.state === 'recording') mr.stop(); }, 550);
+        };
+        recordSlice();
+        state.lobbyMicInterval = setInterval(recordSlice, 600);
+      } catch (err) { showToast('Không mở được Mic phòng: ' + err.message, 'warn'); }
+    });
+
+    // ==================== PUBLIC ONLINE ROOMS DIRECTORY ====================
+    function initDirectoryMqtt() {
+      if (typeof mqtt === 'undefined') {
+        $('publicRoomsList').innerHTML = '<div class="text-xs text-slate-400 italic py-4 text-center">Không thể tải danh sách phòng online.</div>';
+        return;
+      }
+      const client = mqtt.connect(MQTT_BROKERS[0], { clientId: 'dir_' + state.myId + '_' + Math.random().toString(36).slice(2, 5), clean: true, connectTimeout: 5000, reconnectPeriod: 5000 });
+      state.dirClient = client;
+      client.on('connect', () => { client.subscribe(DIR_TOPIC); renderPublicRooms(); });
+      client.on('message', (topic, payload) => {
+        if (topic !== DIR_TOPIC) return;
+        try {
+          const msg = JSON.parse(payload.toString());
+          if (msg.action === 'disband' && msg.roomCode) delete state.publicRooms[msg.roomCode];
+          else if (msg.roomCode) state.publicRooms[msg.roomCode] = { ...msg, ts: Date.now() };
+          renderPublicRooms();
+        } catch (_) {}
+      });
+      setInterval(() => {
+        const now = Date.now(); let changed = false;
+        Object.keys(state.publicRooms).forEach(code => { if (now - state.publicRooms[code].ts > 12000) { delete state.publicRooms[code]; changed = true; } });
+        if (changed) renderPublicRooms();
+      }, 4000);
+    }
+
+    function advertiseRoomToDirectory(disband = false) {
+      if (!state.dirClient || !state.dirClient.connected || !state.roomCode) return;
+      if (disband) { state.dirClient.publish(DIR_TOPIC, JSON.stringify({ action: 'disband', roomCode: state.roomCode })); return; }
+      state.dirClient.publish(DIR_TOPIC, JSON.stringify({
+        roomCode: state.roomCode, hostName: state.myName, hostId: state.myId,
+        playerCount: Object.keys(state.players).length, rounds: state.settings.rounds, phase: state.phase
+      }));
+    }
+
+    function renderPublicRooms() {
+      const box = $('publicRoomsList');
+      const rooms = Object.values(state.publicRooms).filter(r => r.phase === 'lobby');
+      if (rooms.length === 0) { box.innerHTML = '<div class="text-xs text-slate-400 italic py-4 text-center">Hiện chưa có phòng nào đang mở — bạn hãy tạo phòng mới nhé!</div>'; return; }
+      box.innerHTML = '';
+      rooms.forEach(r => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-3 p-2.5 rounded-2xl bg-[#0d081d]/80 border border-white/10';
+        row.innerHTML = `<div class="min-w-0"><div class="text-xs font-black text-white truncate">Phòng <span class="text-[#00e5ff]">${r.roomCode}</span> • Chủ: ${escapeHtml(r.hostName)}</div>
+          <div class="text-[11px] text-slate-400">${r.playerCount}/6 người • ${r.rounds} Rounds</div></div>
+          <button data-quick-join="${r.roomCode}" type="button" class="neon-btn px-3.5 py-1.5 rounded-xl bg-[#2ee59d] text-[#070412] text-xs font-black shrink-0">Vào Ngay</button>`;
+        box.appendChild(row);
+      });
+      box.querySelectorAll('[data-quick-join]').forEach(btn => btn.addEventListener('click', () => {
+        $('inputRoomCode').value = btn.getAttribute('data-quick-join'); $('btnJoinRoom').click();
+      }));
+    }
+
+    $('btnRefreshRooms').addEventListener('click', () => { playSfx('click'); renderPublicRooms(); });
+
+    // ==================== INITIALIZE HOME ====================
+    try {
+      const savedName = localStorage.getItem('mimic_name_v114');
+      const savedChar = localStorage.getItem('mimic_char_v114');
+      if (savedName) $('inputName').value = savedName;
+      if (savedChar) state.myChar = { ...state.myChar, ...JSON.parse(savedChar) };
+    } catch (_) {}
+    loadPrefs(); initPaintPad(); initCostumeStudio(); init3DPreview(); initDirectoryMqtt();
+
+    $('btnMuteSfx').addEventListener('click', () => {
+      state.sfxMuted = !state.sfxMuted;
+      $('btnMuteSfx').textContent = state.sfxMuted ? '🔇 Tắt SFX' : '🔊 SFX';
+    });
+
+    // ==================== MIC TEST ====================
+    async function ensureMic() {
+      if (state.micStream && state.micWorking) return state.micStream;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Trình duyệt không hỗ trợ thu âm Micro');
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      state.micStream = stream; state.micWorking = true;
+      return stream;
+    }
+
+    $('btnTestMic').addEventListener('click', async () => {
+      playSfx('click');
+      if (state.testMicAnim) { cancelAnimationFrame(state.testMicAnim); state.testMicAnim = null; $('micTestBar').style.width = '0%'; $('btnTestMic').textContent = 'Thử Mic'; return; }
+      try {
+        const stream = await ensureMic(); const ctx = getAudioCtx();
+        const src = ctx.createMediaStreamSource(stream);
+        const gainNode = ctx.createGain(); gainNode.gain.value = state.prefs.micGain;
+        const analyser = ctx.createAnalyser(); analyser.fftSize = 256;
+        src.connect(gainNode); gainNode.connect(analyser);
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        $('btnTestMic').textContent = 'Dừng Test';
+        $('micTestStatus').textContent = `✅ Mic OK (Độ nhạy ${state.prefs.micGain.toFixed(1)}x)!`;
+        $('micTestStatus').className = 'text-[11px] text-[#2ee59d] mt-1 font-semibold';
+        const tick = () => {
+          gainNode.gain.value = state.prefs.micGain; analyser.getByteFrequencyData(data);
+          let sum = 0; for (let i = 0; i < data.length; i++) sum += data[i];
+          $('micTestBar').style.width = Math.min(100, Math.round((sum / data.length) * 1.9)) + '%';
+          state.testMicAnim = requestAnimationFrame(tick);
+        };
+        tick();
+      } catch (err) {
+        state.micWorking = false;
+        $('micTestStatus').textContent = '⚠️ Không mở được Mic. Có thể dùng chế độ Giọng Giả Lập!';
+        $('micTestStatus').className = 'text-[11px] text-amber-300 mt-1 font-semibold';
+        showToast('Không mở được Micro: ' + err.message, 'warn');
+      }
+    });
+
+    // ==================== ROOM MQTT CONNECTION & PRESENCE HEARTBEAT ====================
+    function setConnBadge(status, text) {
+      $('connText').textContent = text;
+      $('connDot').className = 'w-2 h-2 rounded-full ' + (status === 'ok' ? 'bg-[#2ee59d]' : status === 'wait' ? 'bg-[#ffd166] animate-pulse' : 'bg-rose-500');
+    }
+
+    function connectMqtt(roomCode, onReady) {
+      if (state.mqttClient) { try { state.mqttClient.end(true); } catch (_) {} state.mqttClient = null; }
+      setConnBadge('wait', 'Đang kết nối...');
+      let brokerIdx = 0, resolved = false;
+
+      const tryConnect = () => {
+        if (typeof mqtt === 'undefined') {
+          setConnBadge('err', 'Offline (Chơi với Bot)'); state.mqttConnected = false;
+          if (!resolved) { resolved = true; onReady(false); }
+          return;
+        }
+        const client = mqtt.connect(MQTT_BROKERS[brokerIdx], {
+          clientId: 'mp_' + state.myId + '_' + Math.random().toString(36).slice(2, 6),
+          clean: true, connectTimeout: 5500, reconnectPeriod: 4000
+        });
+        state.mqttClient = client;
+
+        const failTimer = setTimeout(() => {
+          if (!resolved && !client.connected) {
+            try { client.end(true); } catch (_) {}
+            brokerIdx++;
+            if (brokerIdx < MQTT_BROKERS.length) tryConnect();
+            else { setConnBadge('err', 'Chế độ Offline/Bot'); state.mqttConnected = false; resolved = true; onReady(false); }
+          }
+        }, 6000);
+
+        client.on('connect', () => {
+          clearTimeout(failTimer); state.mqttConnected = true;
+          setConnBadge('ok', `Online • Phòng ${roomCode}`);
+          client.subscribe(`${TOPIC_PREFIX}/${roomCode}/#`, (err) => { if (!resolved) { resolved = true; onReady(!err); } });
+        });
+
+        client.on('message', (topic, payload) => {
+          try {
+            const msg = JSON.parse(payload.toString());
+            if (msg && msg.senderId !== state.myId) handleNetMessage(msg);
+          } catch (_) {}
+        });
+      };
+      tryConnect();
+    }
+
+    function sendNet(type, data = {}) {
+      if (!state.mqttClient || !state.mqttConnected || !state.roomCode) return;
+      state.mqttClient.publish(`${TOPIC_PREFIX}/${state.roomCode}/bus`, JSON.stringify({
+        type, senderId: state.myId, ts: Date.now(), ...data
+      }));
+    }
+
+    function sendChunkedNet(msgType, txId, payloadObj) {
+      if (!state.mqttConnected) return;
+      const jsonStr = JSON.stringify(payloadObj); const total = Math.ceil(jsonStr.length / CHUNK_SIZE);
+      for (let i = 0; i < total; i++) sendNet(msgType, { txId, idx: i, total, data: jsonStr.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE) });
+    }
+
+    function assembleChunk(msg, onDone) {
+      const { txId, idx, total, data } = msg;
+      if (!state.chunkAssembler[txId]) state.chunkAssembler[txId] = { total, parts: new Array(total), got: 0 };
+      const entry = state.chunkAssembler[txId];
+      if (entry.parts[idx] === undefined) { entry.parts[idx] = data; entry.got++; }
+      if (entry.got >= entry.total) {
+        try { const obj = JSON.parse(entry.parts.join('')); delete state.chunkAssembler[txId]; onDone(obj); } catch (_) {}
+      }
+    }
+
+    function startPresenceHeartbeat() {
+      if (state.heartbeatTimer) clearInterval(state.heartbeatTimer);
+      state.heartbeatTimer = setInterval(() => {
+        if (!state.roomCode || !state.mqttConnected) return;
+        sendNet('ping', { playerId: state.myId });
+        if (state.isHost) {
+          const now = Date.now();
+          let removed = false;
+          Object.values(state.players).forEach(p => {
+            if (!p.isBot && p.id !== state.myId) {
+              const last = state.playerLastSeen[p.id] || now;
+              if (now - last > 10000) {
+                delete state.players[p.id];
+                delete state.playerLastSeen[p.id];
+                appendChat('Hệ thống', `${p.name} đã mất kết nối / rời phòng.`, true);
+                removed = true;
+              }
+            }
+          });
+          if (removed) {
+            renderLobby();
+            sendNet('room_sync', { hostId: state.hostId, settings: state.settings, players: state.players, phase: state.phase });
+          }
+        }
+      }, 3000);
+    }
+
+    function handleNetMessage(msg) {
+      if (msg.senderId) state.playerLastSeen[msg.senderId] = Date.now();
+
+      switch (msg.type) {
+        case 'ping': break;
+        case 'join_req': {
+          const joiningPlayer = msg.player;
+          if (state.hostId && joiningPlayer.id === state.hostId) joiningPlayer.isHost = true;
+          state.players[joiningPlayer.id] = joiningPlayer;
+          state.playerLastSeen[joiningPlayer.id] = Date.now();
+          appendChat('Hệ thống', `${joiningPlayer.name} đã vào phòng!`, true);
+          renderLobby();
+          if (state.isHost) sendNet('room_sync', { hostId: state.hostId, settings: state.settings, players: state.players, phase: state.phase });
+          break;
+        }
+        case 'room_sync': {
+          state.hostId = msg.hostId;
+          state.isHost = (state.hostId === state.myId);
+          state.settings = msg.settings;
+          // Replace players cleanly with host's authoritative map so kicked/left players vanish immediately!
+          state.players = { ...msg.players };
+          if (!state.players[state.myId] && !state.isHost) {
+            // We were removed/kicked!
+            showToast('Bạn đã bị xóa khỏi phòng!', 'error');
+            forceLeaveToHome(false);
+            return;
+          }
+          renderLobby();
+          break;
+        }
+        case 'host_kick': {
+          if (msg.targetId === state.myId) {
+            showToast('Bạn đã bị Chủ phòng kick khỏi phòng!', 'error');
+            forceLeaveToHome(false);
+          } else if (state.players[msg.targetId]) {
+            appendChat('Hệ thống', `${state.players[msg.targetId].name} đã bị Chủ phòng kick.`, true);
+            delete state.players[msg.targetId];
+            renderLobby();
+          }
+          break;
+        }
+        case 'host_mute': {
+          if (msg.targetId === state.myId) {
+            state.mutedByHost = Boolean(msg.muted);
+            stopLobbyMic();
+            showToast(state.mutedByHost ? '🔇 Chủ phòng đã tắt mic của bạn!' : '🎙️ Chủ phòng đã mở lại mic cho bạn!', state.mutedByHost ? 'warn' : 'success');
+          }
+          if (state.players[msg.targetId]) {
+            state.players[msg.targetId].muted = Boolean(msg.muted);
+            renderLobby();
+          }
+          break;
+        }
+        case 'room_disband': {
+          showToast('Chủ phòng đã thoát — Phòng đã giải tán!', 'error');
+          forceLeaveToHome(false);
+          break;
+        }
+        case 'lobby_voice': {
+          if (state.phase === 'lobby' && msg.audioB64) playAudioDataUrl(msg.audioB64, 1.0);
+          break;
+        }
+        case 'prompt_chunk': { assembleChunk(msg, (ch) => { state.currentChallenge = ch; enterPlayPhase(); }); break; }
+        case 'mimic_chunk': {
+          assembleChunk(msg, (payload) => {
+            state.submissions[payload.playerId] = payload.submission;
+            renderSubmissionPills();
+            if (state.isHost) checkAllSubmitted();
+          });
+          break;
+        }
+        case 'leave': {
+          const p = state.players[msg.playerId];
+          if (p) {
+            appendChat('Hệ thống', `${p.name} đã rời phòng.`, true);
+            delete state.players[msg.playerId];
+            delete state.playerLastSeen[msg.playerId];
+            renderLobby();
+            if (state.isHost) {
+              sendNet('room_sync', { hostId: state.hostId, settings: state.settings, players: state.players, phase: state.phase });
+            }
+          }
+          break;
+        }
+        case 'chat': appendChat(msg.name, msg.text, false); break;
+        case 'start_round': {
+          if (!state.isHost) {
+            state.currentRound = msg.round; state.currentTwist = msg.twist || TWISTS[0];
+            if (!msg.isCustomWait) {
+              state.currentChallenge = CHALLENGES.find(c => c.id === msg.challengeId) || CHALLENGES[0];
+              enterPlayPhase();
+            }
+          }
+          break;
+        }
+        case 'submit_mimic': {
+          state.submissions[msg.playerId] = msg.submission;
+          renderSubmissionPills();
+          if (state.isHost) checkAllSubmitted();
+          break;
+        }
+        case 'start_vote': { if (!state.isHost) { state.playbackOrder = msg.playbackOrder; state.playbackIdx = 0; enterVotePhase(); } break; }
+        case 'next_performer': { if (!state.isHost) { state.playbackIdx = msg.idx; showCurrentPerformer(); } break; }
+        case 'cast_vote': {
+          if (!state.votes[msg.performerId]) state.votes[msg.performerId] = {};
+          state.votes[msg.performerId][msg.voterId] = msg.stars;
+          break;
+        }
+        case 'throw_stage': {
+          const targetId = state.playbackOrder[state.playbackIdx];
+          if (targetId && state.players[targetId]) state.players[targetId].reacts = (state.players[targetId].reacts || 0) + 1;
+          spawnStageThrowable(msg.emoji);
+          break;
+        }
+        case 'round_standings': { if (!state.isHost) { state.players = msg.players; enterRoundResultPhase(); } break; }
+        case 'final_results': { if (!state.isHost) { state.players = msg.players; state.punishment = msg.punishment; enterFinalPhase(); } break; }
+        case 'play_again': { if (!state.isHost) resetForNewMatch(); break; }
+      }
+    }
+
+    // ==================== ROOM CREATION, JOIN & DISBAND ====================
+    function makeMyPlayerObj() {
+      return {
+        id: state.myId, name: state.myName, char: { ...state.myChar },
+        isBot: false, isHost: state.isHost, muted: false, score: 0, lastRoundGain: 0, bestAi: 0, reacts: 0
+      };
+    }
+
+    function validateName() {
+      savePaintToChar();
+      const n = $('inputName').value.trim();
+      state.myName = n || ('Người Chơi ' + Math.floor(10 + Math.random() * 89));
+      $('inputName').value = state.myName;
+      try {
+        localStorage.setItem('mimic_name_v114', state.myName);
+        localStorage.setItem('mimic_char_v114', JSON.stringify(state.myChar));
+      } catch (_) {}
+    }
+
+    function genRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    $('btnCreateRoom').addEventListener('click', () => {
+      playSfx('click'); validateName();
+      state.roomCode = genRoomCode(); state.isHost = true; state.hostId = state.myId; state.mutedByHost = false;
+      const catVal = $('selectCategory').value || 'all';
+      state.settings = { rounds: parseInt($('selectRounds').value, 10) || 5, category: catVal, scoring: $('selectScoring').value || 'hybrid', onlyCustom: catVal === 'custom' };
+      state.players = { [state.myId]: makeMyPlayerObj() };
+      state.phase = 'lobby'; $('lobbyChatLog').innerHTML = '';
+      appendChat('Hệ thống', `Phòng ${state.roomCode} đã mở! Bạn là Chủ phòng cố định.`, true);
+      showView('viewLobby'); renderLobby();
+
+      connectMqtt(state.roomCode, (ok) => {
+        if (ok) {
+          showToast(`Đã mở phòng online ${state.roomCode}!`, 'success');
+          advertiseRoomToDirectory(false);
+          if (state.hostAdvertiseTimer) clearInterval(state.hostAdvertiseTimer);
+          state.hostAdvertiseTimer = setInterval(() => advertiseRoomToDirectory(false), 4000);
+          startPresenceHeartbeat();
+        } else showToast('Mạng MQTT bị chặn — bạn vẫn chơi với Bot ngon lành!', 'warn');
+      });
+    });
+
+    $('btnJoinRoom').addEventListener('click', () => {
+      playSfx('click'); validateName();
+      const code = $('inputRoomCode').value.trim().toUpperCase();
+      if (code.length < 3) { showToast('Nhập mã phòng hợp lệ (VD: A7K2)!', 'warn'); return; }
+      state.roomCode = code; state.mutedByHost = false;
+      const roomMeta = state.publicRooms[code];
+      state.isHost = Boolean(roomMeta && roomMeta.hostId === state.myId);
+      state.hostId = state.isHost ? state.myId : (roomMeta?.hostId || '');
+      state.players = { [state.myId]: makeMyPlayerObj() };
+      state.phase = 'lobby'; $('lobbyChatLog').innerHTML = '';
+      appendChat('Hệ thống', `Đang vào phòng ${code}...`, true);
+      showView('viewLobby'); renderLobby();
+
+      connectMqtt(code, (ok) => {
+        if (ok) {
+          sendNet('join_req', { player: makeMyPlayerObj() });
+          startPresenceHeartbeat();
+          showToast(`Đã vào phòng ${code}`, 'info');
+        } else showToast('Không kết nối được máy chủ MQTT.', 'error');
+      });
+    });
+
+    function forceLeaveToHome(notifyNetwork = true) {
+      clearAllTimers(); stopLobbyMic();
+      if (state.hostAdvertiseTimer) { clearInterval(state.hostAdvertiseTimer); state.hostAdvertiseTimer = null; }
+      if (state.heartbeatTimer) { clearInterval(state.heartbeatTimer); state.heartbeatTimer = null; }
+      if (notifyNetwork) {
+        if (state.isHost) { sendNet('room_disband', { hostId: state.myId }); advertiseRoomToDirectory(true); }
+        else sendNet('leave', { playerId: state.myId });
+      }
+      const clientToClose = state.mqttClient;
+      state.mqttClient = null;
+      state.mqttConnected = false;
+      if (clientToClose) {
+        // Small 150ms delay so leave/disband packet flushes over WebSocket before closing!
+        setTimeout(() => { try { clientToClose.end(true); } catch (_) {} }, 150);
+      }
+      state.phase = 'home'; state.roomCode = ''; state.isHost = false; state.mutedByHost = false;
+      setConnBadge('err', 'Chưa vào phòng'); showView('viewHome');
+    }
+
+    $('btnLeaveRoom').addEventListener('click', () => { playSfx('click'); forceLeaveToHome(true); });
+    window.addEventListener('beforeunload', () => {
+      if (state.roomCode) {
+        if (state.isHost) { sendNet('room_disband', { hostId: state.myId }); advertiseRoomToDirectory(true); }
+        else sendNet('leave', { playerId: state.myId });
+      }
+    });
+
+    // ==================== LOBBY LOGIC (HOST KICK & MUTE) ====================
+    function renderLobby() {
+      $('lobbyRoomCode').textContent = state.roomCode;
+      const catNames = { all: 'Hỗn hợp', custom: 'Kho MP3 Chủ phòng', animal: 'Động vật & SFX', meme: 'Meme & Thoại', music: 'Beatbox & Cao độ' };
+      const scoreNames = { hybrid: '50% AI + 50% Vote', vote: '100% Vote', ai: '100% AI' };
+      $('lobbySettingsText').textContent = `${state.settings.rounds} Rounds • ${catNames[state.settings.category] || 'Hỗn hợp'} • ${scoreNames[state.settings.scoring] || 'Hybrid'}`;
+
+      const list = Object.values(state.players);
+      $('lobbyPlayerCount').textContent = list.length;
+
+      const grid = $('lobbyPlayerGrid'); grid.innerHTML = '';
+      list.forEach((p) => {
+        const card = document.createElement('div');
+        card.className = 'flex items-center justify-between gap-2 p-3 rounded-2xl bg-[#0d081d]/75 border border-white/10';
+        const showHostControls = state.isHost && p.id !== state.myId;
+        card.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-10 h-10 rounded-xl border border-white/15 shrink-0 flex items-center justify-center font-black text-white text-sm" style="background:${p.char?.color || '#ff3d8b'}">
+              ${p.isBot ? '🤖' : '🎭'}
+            </div>
+            <div class="min-w-0">
+              <div class="text-sm font-extrabold text-white truncate flex items-center gap-1.5">
+                <span>${escapeHtml(p.name)}</span>
+                ${p.id === state.myId ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-[#00e5ff]/20 text-[#00e5ff]">BẠN</span>' : ''}
+                ${p.muted ? '<span class="text-[10px] text-rose-400">🔇</span>' : ''}
+              </div>
+              <div class="text-[11px] text-slate-400">${p.isHost ? '👑 Chủ phòng' : (p.isBot ? '🤖 AI Bot' : '🎮 Người chơi')}</div>
+            </div>
+          </div>
+          ${showHostControls ? `
+            <div class="flex items-center gap-1 shrink-0">
+              ${!p.isBot ? `<button data-mute-p="${p.id}" type="button" title="Tắt/Mở Mic" class="text-xs px-2 py-1 rounded-lg ${p.muted ? 'bg-amber-500/25 text-amber-300' : 'bg-white/10 text-slate-200 hover:bg-white/20'}">${p.muted ? '🔊' : '🔇'}</button>` : ''}
+              <button data-kick-p="${p.id}" type="button" title="Kick khỏi phòng" class="text-xs px-2 py-1 rounded-lg bg-rose-500/15 text-rose-300 hover:bg-rose-500/30 font-bold">Kick</button>
+            </div>
+          ` : ''}
+        `;
+        grid.appendChild(card);
+      });
+
+      grid.querySelectorAll('[data-mute-p]').forEach(btn => btn.addEventListener('click', () => {
+        const pid = btn.getAttribute('data-mute-p');
+        const p = state.players[pid];
+        if (!p) return;
+        p.muted = !p.muted;
+        sendNet('host_mute', { targetId: pid, muted: p.muted });
+        renderLobby();
+      }));
+
+      grid.querySelectorAll('[data-kick-p]').forEach(btn => btn.addEventListener('click', () => {
+        const pid = btn.getAttribute('data-kick-p');
+        const p = state.players[pid];
+        if (!p) return;
+        appendChat('Hệ thống', `Chủ phòng đã kick ${p.name}.`, true);
+        delete state.players[pid];
+        delete state.playerLastSeen[pid];
+        sendNet('host_kick', { targetId: pid });
+        sendNet('room_sync', { hostId: state.hostId, settings: state.settings, players: state.players, phase: state.phase });
+        renderLobby();
+      }));
+
+      $('btnAddBot').classList.toggle('hidden', !state.isHost);
+      $('btnStartGame').classList.toggle('hidden', !state.isHost);
+      $('btnStartGame').disabled = list.length < 2;
+      renderCustomPack();
+    }
+
+    $('btnCopyCode').addEventListener('click', () => {
+      playSfx('click');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(state.roomCode).then(() => showToast(`Đã copy mã ${state.roomCode}!`, 'success')).catch(() => fallbackCopy(state.roomCode));
+      } else fallbackCopy(state.roomCode);
+    });
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); showToast(`Đã copy mã ${text}!`, 'success'); } catch (_) {}
+      ta.remove();
+    }
+
+    $('btnAddBot').addEventListener('click', () => {
+      if (!state.isHost) return;
+      playSfx('click');
+      const count = Object.keys(state.players).length;
+      if (count >= 6) { showToast('Phòng tối đa 6 người chơi!', 'warn'); return; }
+      const existingNames = new Set(Object.values(state.players).map(p => p.name));
+      const botName = BOT_NAMES.find(n => !existingNames.has(n)) || `Bot #${count + 1}`;
+      const botId = 'bot_' + Math.random().toString(36).slice(2, 7);
+      state.players[botId] = {
+        id: botId, name: botName,
+        char: { color: CHAR_COLORS[(count + 2) % CHAR_COLORS.length], body: CHAR_BODIES[count % CHAR_BODIES.length], hat: CHAR_HATS[(count + 1) % CHAR_HATS.length], acc: CHAR_ACCS[(count + 1) % CHAR_ACCS.length], aura: 'none', paintData: '', shirtData: '' },
+        isBot: true, isHost: false, muted: false, score: 0, lastRoundGain: 0, bestAi: 0, reacts: 0
+      };
+      appendChat('Hệ thống', `${botName} đã tham gia phòng!`, true);
+      renderLobby();
+      sendNet('room_sync', { hostId: state.hostId, settings: state.settings, players: state.players, phase: state.phase });
+    });
+
+    function appendChat(sender, text, isSystem) {
+      const log = $('lobbyChatLog'); const row = document.createElement('div');
+      row.className = isSystem ? 'text-slate-400 italic' : 'text-slate-200';
+      row.innerHTML = isSystem ? `<span>• ${escapeHtml(text)}</span>` : `<strong class="text-[#00e5ff]">${escapeHtml(sender)}:</strong> <span>${escapeHtml(text)}</span>`;
+      log.appendChild(row); log.scrollTop = log.scrollHeight;
+    }
+
+    $('lobbyChatForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = $('lobbyChatInput'); const txt = inp.value.trim();
+      if (!txt) return;
+      inp.value = ''; appendChat(state.myName, txt, false); sendNet('chat', { name: state.myName, text: txt });
+    });
+
+    // ==================== GAME LOOP: 60s ROUND & 3s AUTO-ADVANCE ====================
+    $('btnStartGame').addEventListener('click', () => {
+      if (!state.isHost) return;
+      if (state.settings.onlyCustom && state.customPack.length === 0) {
+        showToast('Bạn chọn "Chỉ Kho MP3" nhưng chưa tải file nào lên!', 'warn'); return;
+      }
+      playSfx('fanfare'); state.currentRound = 0; state.usedChallengeIds = [];
+      Object.values(state.players).forEach(p => { p.score = 0; p.lastRoundGain = 0; p.bestAi = 0; p.reacts = 0; });
+      hostStartNextRound();
+    });
+
+    function hostStartNextRound() {
+      state.currentRound++;
+      let pool = [];
+      if (state.settings.onlyCustom && state.customPack.length > 0) {
+        pool = state.customPack.filter(c => !state.usedChallengeIds.includes(c.id));
+        if (pool.length === 0) { state.usedChallengeIds = []; pool = [...state.customPack]; }
+      } else {
+        const builtIn = CHALLENGES.filter(c => state.settings.category === 'all' || c.cat === state.settings.category);
+        const combined = state.settings.category === 'all' ? [...state.customPack, ...builtIn] : builtIn;
+        pool = combined.filter(c => !state.usedChallengeIds.includes(c.id));
+        if (pool.length === 0) { state.usedChallengeIds = []; pool = combined; }
+      }
+      const ch = pool[Math.floor(Math.random() * pool.length)];
+      state.usedChallengeIds.push(ch.id); state.currentChallenge = ch;
+
+      let twist = TWISTS[0];
+      if (state.prefs.enableTwists && state.currentRound >= 2 && Math.random() < 0.45) {
+        twist = TWISTS[1 + Math.floor(Math.random() * (TWISTS.length - 1))];
+      }
+      state.currentTwist = twist;
+
+      if (ch.isCustom) {
+        sendNet('start_round', { round: state.currentRound, challengeId: ch.id, twist, isCustomWait: true });
+        sendChunkedNet('prompt_chunk', `p_${state.currentRound}_${ch.id}`, ch);
+      } else {
+        sendNet('start_round', { round: state.currentRound, challengeId: ch.id, twist, isCustomWait: false });
+      }
+      enterPlayPhase();
+    }
+
+    function enterPlayPhase() {
+      clearAllTimers(); stopLobbyMic();
+      state.phase = 'play'; state.submissions = {}; state.votes = {};
+      state.mySubmittedThisRound = false; state.myLiveContour = [];
+
+      const ch = state.currentChallenge;
+      showView('viewPlay');
+      $('playRoundBadge').textContent = `ROUND ${state.currentRound}/${state.settings.rounds}`;
+      $('playTwistBadge').textContent = state.currentTwist.label;
+      $('playTwistBadge').classList.toggle('hidden', !state.currentTwist.label);
+      $('playPhaseLabel').textContent = 'Mic phòng đã tạm tắt • Hãy thu âm!';
+      $('promptCategoryTag').textContent = ch.tag;
+      $('promptTitle').textContent = ch.title;
+      $('promptHint').textContent = ch.hint;
+      $('liveScoreBadge').classList.add('hidden');
+
+      const recBtn = $('btnRecordAction');
+      recBtn.disabled = false;
+      recBtn.className = 'neon-btn px-7 py-3.5 rounded-2xl bg-gradient-to-r from-[#ff3d8b] to-[#f43f5e] text-white font-black text-base shadow-lg shadow-pink-500/30 flex items-center gap-2';
+      recBtn.innerHTML = '🎙️ Thu âm';
+
+      $('btnFallbackMimic').classList.toggle('hidden', state.micWorking);
+      renderSubmissionPills();
+      const hideTarget = state.currentTwist && state.currentTwist.id === 'hide_curve';
+      drawWaveCanvas(hideTarget ? [] : ch.contour, [], -999);
+
+      if (state.prefs.autoPlay) setTimeout(() => playChallengeAudio(ch), 350);
+
+      if (state.isHost) {
+        Object.values(state.players).filter(p => p.isBot).forEach((bot, idx) => {
+          setTimeout(() => {
+            if (state.phase !== 'play') return;
+            const aiScore = Math.floor(32 + Math.random() * 64);
+            const jitter = 0.72 + Math.random() * 0.56;
+            const botContour = ch.contour.map(v => Math.max(0.08, Math.min(1, v + (Math.random() - 0.5) * 0.35)));
+            const sub = { isBot: true, pitchJitter: jitter, speedJitter: 0.85 + Math.random() * 0.3, aiScore, contour: botContour };
+            state.submissions[bot.id] = sub; renderSubmissionPills();
+            sendNet('submit_mimic', { playerId: bot.id, submission: sub });
+            checkAllSubmitted();
+          }, 2200 + idx * 1200);
+        });
+      }
+
+      let secs = 60;
+      $('playTimer').textContent = secs + 's';
+      state.timerInterval = setInterval(() => {
+        secs--; $('playTimer').textContent = Math.max(0, secs) + 's';
+        if (secs <= 0) {
+          clearInterval(state.timerInterval);
+          if (!state.mySubmittedThisRound && !state.isRecording) submitNoRecordingTimeout();
+          if (state.isHost) setTimeout(() => hostBeginVoting(), 1200);
+        }
+      }, 1000);
+    }
+
+    $('btnPlayTarget').addEventListener('click', () => playChallengeAudio(state.currentChallenge));
+
+    function renderSubmissionPills() {
+      const row = $('submitStatusRow'); row.innerHTML = '';
+      Object.values(state.players).forEach(p => {
+        const done = Boolean(state.submissions[p.id]);
+        const pill = document.createElement('span');
+        pill.className = `px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 ${
+          done ? 'bg-[#2ee59d]/15 border-[#2ee59d]/40 text-[#2ee59d]' : 'bg-white/5 border-white/10 text-slate-400'
+        }`;
+        pill.textContent = `${p.name} ${done ? '✓' : '...'}`;
+        row.appendChild(pill);
+      });
+    }
+
+    function checkAllSubmitted() {
+      if (!state.isHost || state.phase !== 'play') return;
+      if (Object.keys(state.submissions).length >= Object.keys(state.players).length) {
+        clearAllTimers();
+        $('playPhaseLabel').textContent = '✅ Tất cả đã nộp! Bắt đầu chấm sau 3s...';
+        showToast('Tất cả đã nộp! Chuẩn bị chấm điểm sau 3s...', 'success');
+        setTimeout(() => hostBeginVoting(), 3000);
+      }
+    }
+
+    // ==================== WAVEFORM RECORDING WITH 1.5s LEAD-IN PLAYHEAD ====================
+    $('btnRecordAction').addEventListener('click', async () => {
+      if (state.mySubmittedThisRound) return;
+      if (state.isRecording) { stopRecording(); return; }
+      try { startRecordingWithLeadIn(await ensureMic()); }
+      catch (_) {
+        $('btnFallbackMimic').classList.remove('hidden');
+        showToast('Không có Micro! Hãy bấm nút "Giả lập giọng" màu vàng bên cạnh.', 'warn');
+      }
+    });
+
+    $('btnFallbackMimic').addEventListener('click', () => {
+      if (state.mySubmittedThisRound) return;
+      playSfx('click');
+      state.mySubmittedThisRound = true;
+      const ch = state.currentChallenge;
+      const aiScore = Math.floor(45 + Math.random() * 48);
+      const sub = { isFallbackSynth: true, pitchJitter: 0.85 + Math.random() * 0.3, speedJitter: 1.0, aiScore, contour: ch.contour.map(v => Math.max(0.1, Math.min(1, v + (Math.random() - 0.5) * 0.25))) };
+      state.submissions[state.myId] = sub;
+      $('btnRecordAction').disabled = true; $('btnRecordAction').innerHTML = '✅ Đã nộp!';
+      $('btnFallbackMimic').classList.add('hidden');
+      $('liveScoreBadge').classList.remove('hidden'); $('liveScoreBadge').textContent = `AI Chấm: ${aiScore}%`;
+      drawWaveCanvas(ch.contour, sub.contour, 1); renderSubmissionPills();
+      sendNet('submit_mimic', { playerId: state.myId, submission: sub });
+      if (state.isHost) checkAllSubmitted();
+    });
+
+    function submitNoRecordingTimeout() {
+      if (state.mySubmittedThisRound) return;
+      state.mySubmittedThisRound = true;
+      // Did NOT record -> noAudio: true, aiScore: 0, plays NOTHING on stage!
+      const sub = { noAudio: true, aiScore: 0, contour: [] };
+      state.submissions[state.myId] = sub;
+      $('btnRecordAction').disabled = true; $('btnRecordAction').innerHTML = '⌛ Không thu âm';
+      $('btnFallbackMimic').classList.add('hidden');
+      renderSubmissionPills();
+      sendNet('submit_mimic', { playerId: state.myId, submission: sub });
+      if (state.isHost) checkAllSubmitted();
+    }
+
+    function startRecordingWithLeadIn(stream) {
+      state.isRecording = true; state.recordedChunks = []; state.myLiveContour = [];
+      state.leadInStart = performance.now();
+      const LEAD_IN_MS = 1500;
+      const chDur = (state.currentChallenge && state.currentChallenge.dur) ? state.currentChallenge.dur : 2.5;
+      const twistMult = (state.currentTwist && state.currentTwist.id === 'fast') ? 0.8 : 1.0;
+      const recDur = Math.max(1500, Math.min(10000, Math.round(chDur * 1000 * twistMult)));
+
+      const recBtn = $('btnRecordAction');
+      recBtn.className = 'neon-btn pulse-ring px-7 py-3.5 rounded-2xl bg-amber-500 text-[#070412] font-black text-base flex items-center gap-2';
+      recBtn.innerHTML = '⏳ Chuẩn bị...';
+
+      const ctx = getAudioCtx();
+      const src = ctx.createMediaStreamSource(stream);
+      const gainNode = ctx.createGain(); gainNode.gain.value = state.prefs.micGain;
+      const analyser = ctx.createAnalyser(); analyser.fftSize = 512;
+      const dest = ctx.createMediaStreamDestination();
+      src.connect(gainNode); gainNode.connect(analyser); gainNode.connect(dest);
+
+      const freqData = new Uint8Array(analyser.frequencyBinCount);
+      let mimeType = 'audio/webm';
+      if (typeof MediaRecorder !== 'undefined') {
+        if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) mimeType = 'audio/webm;codecs=opus';
+        else if (MediaRecorder.isTypeSupported('audio/mp4')) mimeType = 'audio/mp4';
+      }
+      const mr = new MediaRecorder(dest.stream, { mimeType, audioBitsPerSecond: 24000 });
+      state.mediaRecorder = mr; let recorderStarted = false;
+
+      mr.ondataavailable = (e) => { if (e.data && e.data.size > 0) state.recordedChunks.push(e.data); };
+      mr.onstop = async () => {
+        cancelAnimationFrame(state.animFrame);
+        state.isRecording = false; state.mySubmittedThisRound = true;
+        recBtn.disabled = true;
+        recBtn.className = 'px-7 py-3.5 rounded-2xl bg-emerald-600/30 border border-emerald-400/40 text-emerald-200 font-black text-base flex items-center gap-2';
+        recBtn.innerHTML = '✅ Đã Nộp Bài!';
+
+        const blob = new Blob(state.recordedChunks, { type: mimeType });
+        const aiScore = computeContourSimilarity(state.currentChallenge.contour, state.myLiveContour);
+        $('liveScoreBadge').classList.remove('hidden'); $('liveScoreBadge').textContent = `AI Chấm: ${aiScore}%`;
+
+        let audioB64 = '';
+        if (blob.size <= 360000) audioB64 = await blobToBase64(blob);
+        const fxRate = state.prefs.voiceFx === 'chipmunk' ? 1.35 : state.prefs.voiceFx === 'monster' ? 0.75 : 1.0;
+        const sub = { noAudio: !audioB64, audioB64, mime: mimeType, fxRate, aiScore, contour: downsampleContour(state.myLiveContour, 36) };
+
+        state.submissions[state.myId] = sub; renderSubmissionPills();
+        const payload = { playerId: state.myId, submission: sub };
+        if (JSON.stringify(payload).length > CHUNK_SIZE) sendChunkedNet('mimic_chunk', `m_${state.currentRound}_${state.myId}`, payload);
+        else sendNet('submit_mimic', payload);
+        if (state.isHost) checkAllSubmitted();
+      };
+
+      const gateThreshold = state.prefs.noiseGate / 100;
+      const hideTarget = state.currentTwist && state.currentTwist.id === 'hide_curve';
+
+      const sampleLoop = () => {
+        if (!state.isRecording) return;
+        const elapsed = performance.now() - state.leadInStart;
+        if (elapsed < LEAD_IN_MS) {
+          drawWaveCanvas(hideTarget ? [] : state.currentChallenge.contour, [], -0.15 * (1 - elapsed / LEAD_IN_MS));
+        } else {
+          if (!recorderStarted) {
+            recorderStarted = true; state.recStartTime = performance.now();
+            playSfx('startRec'); mr.start(200);
+            recBtn.className = 'neon-btn pulse-ring px-7 py-3.5 rounded-2xl bg-rose-600 text-white font-black text-base flex items-center gap-2';
+            recBtn.innerHTML = '⏹️ Dừng Thu';
+          }
+          const prog = Math.min(1, (performance.now() - state.recStartTime) / recDur);
+          analyser.getByteFrequencyData(freqData);
+          let energySum = 0; for (let i = 2; i < 60; i++) energySum += freqData[i];
+          let norm = Math.min(1, (energySum / 58) / 95);
+          if (norm < gateThreshold) norm = 0;
+          state.myLiveContour.push(norm);
+          drawWaveCanvas(hideTarget ? [] : state.currentChallenge.contour, state.myLiveContour, prog);
+          if (prog >= 1) { stopRecording(); return; }
+        }
+        state.animFrame = requestAnimationFrame(sampleLoop);
+      };
+      sampleLoop();
+    }
+
+    function stopRecording() {
+      if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') state.mediaRecorder.stop();
+      else state.isRecording = false;
+    }
+
+    function blobToBase64(blob) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result || '');
+        reader.onerror = () => resolve('');
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    function downsampleContour(arr, targetLen) {
+      if (!arr || arr.length === 0) return new Array(targetLen).fill(0.2);
+      const out = [];
+      for (let i = 0; i < targetLen; i++) {
+        const idx = Math.min(arr.length - 1, Math.floor((i / targetLen) * arr.length));
+        out.push(Number(arr[idx].toFixed(2)));
+      }
+      return out;
+    }
+
+    function computeContourSimilarity(target, userArr) {
+      if (!userArr || userArr.length < 4) return 20;
+      const u = downsampleContour(userArr, 12); const t = downsampleContour(target, 12);
+      const maxU = Math.max(...u, 0.05); if (maxU < 0.08) return 15;
+      let diffSum = 0; for (let i = 0; i < 12; i++) diffSum += Math.abs(t[i] - (u[i] / maxU));
+      return Math.round(Math.max(20, Math.min(98, 100 - (diffSum / 12) * 115)));
+    }
+
+    function smoothUpsample(arr, targetLen) {
+      if (!arr || arr.length === 0) return [];
+      if (arr.length === 1) return new Array(targetLen).fill(arr[0]);
+      const out = [];
+      for (let i = 0; i < targetLen; i++) {
+        const pos = (i / (targetLen - 1)) * (arr.length - 1);
+        const i0 = Math.floor(pos);
+        const i1 = Math.min(arr.length - 1, i0 + 1);
+        const t = pos - i0;
+        const mu = (1 - Math.cos(t * Math.PI)) * 0.5;
+        out.push(arr[i0] * (1 - mu) + arr[i1] * mu);
+      }
+      return out;
+    }
+
+    function drawWaveCanvas(targetContour, userContour, playheadProg) {
+      const canvas = $('waveCanvas'); if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1; const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0) return;
+      canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+      const ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr);
+      const w = rect.width, h = rect.height, midY = h / 2, padX = 24, waveW = w - padX * 2;
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(padX, midY); ctx.lineTo(w - padX, midY); ctx.stroke();
+
+      if (targetContour && targetContour.length > 1) {
+        const bars = smoothUpsample(targetContour, 120);
+        const step = waveW / bars.length;
+        const barW = Math.max(1.5, step * 0.58);
+        const grad = ctx.createLinearGradient(0, 0, w, 0);
+        grad.addColorStop(0, 'rgba(0, 229, 255, 0.55)');
+        grad.addColorStop(1, 'rgba(56, 189, 248, 0.55)');
+        ctx.fillStyle = grad;
+        bars.forEach((v, i) => {
+          const amp = Math.max(2.5, v * (h * 0.42));
+          const x = padX + i * step;
+          if (ctx.roundRect) {
+            ctx.beginPath(); ctx.roundRect(x, midY - amp, barW, amp * 2, 2); ctx.fill();
+          } else {
+            ctx.fillRect(x, midY - amp, barW, amp * 2);
+          }
+        });
+      }
+
+      if (userContour && userContour.length > 0) {
+        const activeWidth = playheadProg >= 0 ? Math.min(1, playheadProg) * waveW : waveW;
+        const barCount = Math.max(1, Math.min(120, Math.round(120 * (activeWidth / Math.max(1, waveW)))));
+        const uBars = smoothUpsample(userContour, barCount);
+        const step = activeWidth / uBars.length;
+        const barW = Math.max(1.5, step * 0.62);
+        ctx.fillStyle = 'rgba(255, 130, 195, 0.62)';
+        uBars.forEach((v, i) => {
+          const amp = Math.max(1.5, Math.min(1, v) * (h * 0.44));
+          const x = padX + i * step;
+          if (ctx.roundRect) {
+            ctx.beginPath(); ctx.roundRect(x, midY - amp, barW, amp * 2, 2); ctx.fill();
+          } else {
+            ctx.fillRect(x, midY - amp, barW, amp * 2);
+          }
+        });
+      }
+
+      if (playheadProg > -10) {
+        const px = padX + playheadProg * waveW;
+        ctx.strokeStyle = playheadProg < 0 ? '#ffd166' : '#ff3d8b'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(px, 6); ctx.lineTo(px, h - 6); ctx.stroke();
+        ctx.fillStyle = playheadProg < 0 ? '#ffd166' : '#ff3d8b';
+        ctx.beginPath(); ctx.arc(px, 8, 4.5, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // ==================== 3D CEL-SHADED STAGE & VOTING ====================
+    function spawnStageThrowable(emoji) {
+      const canvas = $('stageOverlayCanvas');
+      const w = canvas ? canvas.getBoundingClientRect().width || 600 : 600;
+      const h = canvas ? canvas.getBoundingClientRect().height || 260 : 260;
+      const startX = Math.random() < 0.5 ? 20 + Math.random() * 80 : w - 20 - Math.random() * 80;
+      const targetX = w * 0.5 + (Math.random() - 0.5) * 140;
+      const targetY = h * 0.78 + (Math.random() - 0.5) * 24;
+      state.stageThrowables.push({
+        emoji, x: startX, y: h + 10, vx: (targetX - startX) / 28, vy: -9 - Math.random() * 3.5,
+        targetY, landed: false, rot: (Math.random() - 0.5) * 0.8
+      });
+    }
+
+    function init3DStage(performer) {
+      const canvas3d = $('stage3dCanvas'); const overlay = $('stageOverlayCanvas');
+      if (!canvas3d || typeof THREE === 'undefined') return;
+
+      if (!state.stage3d) {
+        const renderer = new THREE.WebGLRenderer({ canvas: canvas3d, antialias: true });
+        const scene = new THREE.Scene(); scene.background = new THREE.Color(0x120826);
+        const camera = new THREE.PerspectiveCamera(42, 2.5, 0.1, 60);
+        camera.position.set(0, 2.5, 7.2); camera.lookAt(0, 1.1, 0);
+
+        scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+        const spot = new THREE.SpotLight(0x00e5ff, 1.4, 25, Math.PI / 4, 0.35); spot.position.set(0, 7, 3); scene.add(spot);
+        const rim = new THREE.DirectionalLight(0xff3d8b, 0.7); rim.position.set(-4, 3, -3); scene.add(rim);
+
+        const floor = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5.8, 0.4, 32), makeToonMat(0x2d1a54));
+        floor.position.y = -0.2; scene.add(floor);
+
+        const micStand = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.55, 10), makeToonMat(0x94a3b8)); micStand.position.set(0.35, 0.78, 0.1);
+        const micBase = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.35, 0.06, 16), makeToonMat(0x475569)); micBase.position.set(0.35, 0.03, 0.1);
+        const micHead = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 12), makeToonMat(0xe2e8f0)); micHead.position.set(0.35, 1.6, 0.1);
+        scene.add(micStand, micBase, micHead);
+
+        state.stage3d = { renderer, scene, camera, performerGroup: null, audienceGroups: [] };
+      }
+
+      const st = state.stage3d;
+      if (st.performerGroup) st.scene.remove(st.performerGroup);
+      st.audienceGroups.forEach(g => st.scene.remove(g)); st.audienceGroups = [];
+
+      const pGroup = build3DCharacterGroup(performer.char);
+      pGroup.position.set(-4.2, 0, 0.1); st.scene.add(pGroup);
+      st.performerGroup = pGroup; state.stagePerformerX = -4.2;
+
+      Object.values(state.players).filter(p => p.id !== performer.id).forEach((op, idx) => {
+        const ag = build3DCharacterGroup(op.char);
+        ag.position.set(idx % 2 === 0 ? -3.4 - idx * 0.6 : 3.4 + idx * 0.6, -0.1, -1.2);
+        ag.scale.setScalar(0.75); st.scene.add(ag); st.audienceGroups.push(ag);
+      });
+
+      const loop = () => {
+        if (state.phase !== 'vote') return;
+        const rect = canvas3d.getBoundingClientRect();
+        if (rect.width > 0) {
+          st.renderer.setSize(rect.width, rect.height, false);
+          st.camera.aspect = rect.width / rect.height; st.camera.updateProjectionMatrix();
+
+          const targetX = -0.35; const dist = targetX - state.stagePerformerX;
+          const walking = Math.abs(dist) > 0.05;
+          if (walking) state.stagePerformerX += dist * 0.09; else state.stagePerformerX = targetX;
+
+          pGroup.position.x = state.stagePerformerX;
+          pGroup.rotation.y = walking ? 0.5 : 0.18;
+          const t = performance.now() * 0.015;
+          pGroup.position.y = walking ? Math.abs(Math.sin(t * 1.4)) * 0.25 : (state.stageIsSinging ? Math.abs(Math.sin(t)) * 0.12 : 0);
+          if (pGroup.userData.leftLeg && pGroup.userData.rightLeg) {
+            pGroup.userData.leftLeg.rotation.x = walking ? Math.sin(t * 1.4) * 0.6 : 0;
+            pGroup.userData.rightLeg.rotation.x = walking ? -Math.sin(t * 1.4) * 0.6 : 0;
+          }
+          st.renderer.render(st.scene, st.camera);
+
+          const dpr = window.devicePixelRatio || 1;
+          overlay.width = rect.width * dpr; overlay.height = rect.height * dpr;
+          const octx = overlay.getContext('2d'); octx.scale(dpr, dpr);
+          octx.clearRect(0, 0, rect.width, rect.height);
+
+          state.stageThrowables.forEach(item => {
+            if (!item.landed) {
+              item.x += item.vx; item.y += item.vy; item.vy += 0.42;
+              if (item.vy > 0 && item.y >= item.targetY) { item.y = item.targetY; item.landed = true; }
+            }
+            octx.save(); octx.translate(item.x, item.y); octx.rotate(item.rot);
+            octx.font = '24px sans-serif'; octx.textAlign = 'center'; octx.textBaseline = 'middle';
+            octx.fillText(item.emoji, 0, 0); octx.restore();
+          });
+
+          if (state.stageBannerText) {
+            octx.font = '900 15px Inter, sans-serif'; octx.textAlign = 'center';
+            octx.fillStyle = state.stageBannerColor; octx.fillText(state.stageBannerText, rect.width * 0.5, 28);
+          }
+        }
+        state.animFrame = requestAnimationFrame(loop);
+      };
+      loop();
+    }
+
+    function hostBeginVoting() {
+      if (!state.isHost) return;
+      const order = Object.keys(state.players);
+      for (let i = order.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]];
+      }
+      state.playbackOrder = order; state.playbackIdx = 0;
+      sendNet('start_vote', { playbackOrder: order }); enterVotePhase();
+    }
+
+    function enterVotePhase() {
+      clearAllTimers(); state.phase = 'vote'; showView('viewVote');
+      $('voteRoundBadge').textContent = `SÂN KHẤU 3D ROUND ${state.currentRound}`;
+      $('btnSkipPerformer').classList.toggle('hidden', !state.isHost);
+      showCurrentPerformer();
+    }
+
+    function showCurrentPerformer() {
+      clearAllTimers();
+      const pid = state.playbackOrder[state.playbackIdx];
+      const performer = state.players[pid];
+      if (!performer) { if (state.isHost) hostAdvancePerformer(); return; }
+
+      const sub = state.submissions[pid] || { noAudio: true, aiScore: 0 };
+      $('voteProgressText').textContent = `Lượt ${state.playbackIdx + 1} / ${state.playbackOrder.length}`;
+      $('performerName').textContent = performer.name + (pid === state.myId ? ' (Bạn)' : '');
+      $('performerAiScore').textContent = `${sub.aiScore || 0}%`;
+      $('btnDownloadPerform').classList.toggle('hidden', !sub.audioB64);
+
+      const isSelf = (pid === state.myId);
+      const canVote = !isSelf && state.settings.scoring !== 'ai';
+      $('starVotePanel').classList.toggle('opacity-50', !canVote);
+      $('starVotePrompt').textContent = isSelf ? 'Bạn đang đứng giữa sân khấu 3D — chờ cả phòng chấm điểm!'
+        : (state.settings.scoring === 'ai' ? 'Chế độ 100% AI Chấm Điểm' : 'Chấm điểm độ giống & độ lầy (1–5 sao):');
+      $('starVoteChosen').textContent = ''; resetStarUI(0);
+
+      state.stageThrowables = []; state.stageBannerText = '';
+      init3DStage(performer);
+      playSubmissionAudio(sub);
+
+      setTimeout(() => {
+        if (state.phase !== 'vote') return;
+        const score = sub.aiScore || 0;
+        if (sub.noAudio) {
+          state.stageBannerText = `😶 KHÔNG THU ÂM! (0%)`; state.stageBannerColor = '#94a3b8';
+          playSfx('groan');
+          for (let i = 0; i < 4; i++) setTimeout(() => { if (state.phase === 'vote') spawnStageThrowable('💩'); }, i * 160);
+        } else if (score >= 70) {
+          const count = Math.min(11, Math.max(3, Math.round(3 + ((score - 70) / 28) * 8)));
+          state.stageBannerText = `🌹 QUÁ ĐỈNH! (${score}%)`; state.stageBannerColor = '#ff3d8b';
+          playSfx('cheer');
+          for (let i = 0; i < count; i++) setTimeout(() => { if (state.phase === 'vote') spawnStageThrowable('🌹'); }, i * 130);
+        } else if (score < 50) {
+          const count = Math.min(6, Math.max(3, Math.round(6 - (score / 50) * 3)));
+          state.stageBannerText = `💩 OOOHHH... THẤT VỌNG QUÁ! (${score}%)`; state.stageBannerColor = '#fbbf24';
+          playSfx('groan');
+          for (let i = 0; i < count; i++) setTimeout(() => { if (state.phase === 'vote') spawnStageThrowable(i % 2 === 0 ? '💩' : '🍅'); }, i * 160);
+        } else {
+          state.stageBannerText = `👏 KHÁ ỔN! (${score}%)`; state.stageBannerColor = '#00e5ff';
+        }
+      }, 900);
+
+      if (state.isHost) {
+        Object.values(state.players).filter(b => b.isBot && b.id !== pid).forEach(bot => {
+          const stars = sub.noAudio ? 1 : Math.max(1, Math.min(5, Math.round((sub.aiScore || 0) / 20 + (Math.random() - 0.4))));
+          if (!state.votes[pid]) state.votes[pid] = {};
+          state.votes[pid][bot.id] = stars;
+          sendNet('cast_vote', { performerId: pid, voterId: bot.id, stars });
+        });
+      }
+
+      let secs = 12; $('voteTimer').textContent = secs + 's';
+      state.timerInterval = setInterval(() => {
+        secs--; $('voteTimer').textContent = Math.max(0, secs) + 's';
+        if (secs <= 0) { clearInterval(state.timerInterval); state.stageIsSinging = false; if (state.isHost) hostAdvancePerformer(); }
+      }, 1000);
+    }
+
+    function playSubmissionAudio(sub) {
+      // CRITICAL FIX: If player did NOT record (noAudio), play NOTHING! Never play target prompt!
+      if (!sub || sub.noAudio) {
+        state.stageIsSinging = false;
+        return;
+      }
+      if (sub.audioB64) {
+        state.stageIsSinging = true;
+        playAudioDataUrl(sub.audioB64, sub.fxRate || 1.0).then(() => { state.stageIsSinging = false; });
+      } else if (sub.isBot || sub.isFallbackSynth) {
+        state.stageIsSinging = true;
+        playChallengeAudio(state.currentChallenge, sub.pitchJitter || 0.85, sub.speedJitter || 1.0);
+        setTimeout(() => { state.stageIsSinging = false; }, 2500);
+      } else {
+        state.stageIsSinging = false;
+      }
+    }
+
+    $('btnReplayPerform').addEventListener('click', () => playSubmissionAudio(state.submissions[state.playbackOrder[state.playbackIdx]]));
+    $('btnDownloadPerform').addEventListener('click', () => {
+      const pid = state.playbackOrder[state.playbackIdx]; const sub = state.submissions[pid];
+      if (!sub || !sub.audioB64) return;
+      const a = document.createElement('a'); a.href = sub.audioB64;
+      a.download = `mimic_${(state.players[pid]?.name || 'player').replace(/\s+/g, '_')}_r${state.currentRound}.webm`; a.click();
+    });
+    $('btnSkipPerformer').addEventListener('click', () => { if (state.isHost) { playSfx('click'); hostAdvancePerformer(); } });
+
+    function resetStarUI(count) {
+      $('starButtons').querySelectorAll('.star-btn').forEach(btn => {
+        const s = parseInt(btn.getAttribute('data-star'), 10);
+        btn.classList.toggle('text-[#ffd166]', s <= count);
+        btn.classList.toggle('text-slate-600', s > count);
+      });
+    }
+
+    $('starButtons').querySelectorAll('.star-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const pid = state.playbackOrder[state.playbackIdx];
+        if (!pid || pid === state.myId || state.settings.scoring === 'ai') return;
+        const stars = parseInt(btn.getAttribute('data-star'), 10);
+        playSfx('star'); resetStarUI(stars);
+        $('starVoteChosen').textContent = `Bạn đã chấm ${stars} ⭐!`;
+        if (!state.votes[pid]) state.votes[pid] = {};
+        state.votes[pid][state.myId] = stars;
+        sendNet('cast_vote', { performerId: pid, voterId: state.myId, stars });
+      });
+    });
+
+    document.querySelectorAll('.throw-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const em = btn.getAttribute('data-throw');
+        const targetId = state.playbackOrder[state.playbackIdx];
+        if (targetId && state.players[targetId]) state.players[targetId].reacts = (state.players[targetId].reacts || 0) + 1;
+        spawnStageThrowable(em); sendNet('throw_stage', { emoji: em });
+      });
+    });
+
+    function hostAdvancePerformer() {
+      if (!state.isHost) return;
+      state.playbackIdx++;
+      if (state.playbackIdx < state.playbackOrder.length) {
+        sendNet('next_performer', { idx: state.playbackIdx }); showCurrentPerformer();
+      } else hostComputeRoundScores();
+    }
+
+    function hostComputeRoundScores() {
+      const mult = (state.currentTwist && state.currentTwist.id === 'double') ? 2 : 1;
+      Object.values(state.players).forEach(p => {
+        const sub = state.submissions[p.id] || { noAudio: true, aiScore: 0 };
+        const aiPts = sub.noAudio ? 0 : (sub.aiScore || 0);
+        if (aiPts > (p.bestAi || 0)) p.bestAi = aiPts;
+        const voteVals = Object.values(state.votes[p.id] || {});
+        const avgStars = voteVals.length > 0 ? voteVals.reduce((a, b) => a + b, 0) / voteVals.length : (sub.noAudio ? 1 : 3);
+        const votePts = Math.round((avgStars / 5) * 100);
+        let gain = state.settings.scoring === 'ai' ? aiPts : state.settings.scoring === 'vote' ? votePts : Math.round(aiPts * 0.5 + votePts * 0.5);
+        gain *= mult; p.lastRoundGain = gain; p.score += gain;
+      });
+      sendNet('round_standings', { players: state.players }); enterRoundResultPhase();
+    }
+
+    // ==================== ROUND STANDINGS & FINAL RESULTS ====================
+    function enterRoundResultPhase() {
+      clearAllTimers(); state.phase = 'round_result'; showView('viewRoundResult'); playSfx('fanfare');
+      const sorted = Object.values(state.players).sort((a, b) => b.score - a.score);
+      $('roundResultTitle').textContent = `Xếp Hạng Sau Round ${state.currentRound}/${state.settings.rounds}`;
+      const list = $('roundStandingsList'); list.innerHTML = '';
+
+      sorted.forEach((p, idx) => {
+        const isLast = idx === sorted.length - 1;
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between gap-3 p-3.5 rounded-2xl border ${
+          idx === 0 ? 'bg-[#ffd166]/15 border-[#ffd166]/45' : isLast ? 'bg-rose-500/15 border-rose-500/40' : 'bg-[#0d081d]/75 border-white/10'
+        }`;
+        row.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="w-7 text-center font-black text-base ${idx === 0 ? 'text-[#ffd166]' : isLast ? 'text-rose-400' : 'text-slate-400'}">${idx === 0 ? '👑' : isLast ? '💀' : `#${idx + 1}`}</span>
+            <div class="w-9 h-9 rounded-xl shrink-0" style="background:${p.char?.color || '#ff3d8b'}"></div>
+            <div class="min-w-0">
+              <div class="text-sm font-extrabold text-white truncate">${escapeHtml(p.name)}</div>
+              <div class="text-[11px] ${isLast ? 'text-rose-300 font-bold' : 'text-[#2ee59d]'}">+${p.lastRoundGain} điểm round này ${isLast ? '• Đang chót bảng!' : ''}</div>
+            </div>
+          </div>
+          <div class="text-right shrink-0"><span class="text-lg font-black text-white tabular-nums">${p.score}</span><span class="text-[11px] text-slate-400 block">tổng điểm</span></div>
+        `;
+        list.appendChild(row);
+      });
+
+      $('btnNextRoundNow').classList.toggle('hidden', !state.isHost);
+      let secs = 6; const isLastRound = state.currentRound >= state.settings.rounds;
+      $('nextRoundCountdown').textContent = isLastRound ? `Tổng kết chung cuộc sau ${secs}s...` : `Sang Round ${state.currentRound + 1} sau ${secs}s...`;
+      state.timerInterval = setInterval(() => {
+        secs--;
+        $('nextRoundCountdown').textContent = isLastRound ? `Tổng kết chung cuộc sau ${Math.max(0, secs)}s...` : `Sang Round ${state.currentRound + 1} sau ${Math.max(0, secs)}s...`;
+        if (secs <= 0) { clearInterval(state.timerInterval); if (state.isHost) proceedAfterStandings(); }
+      }, 1000);
+    }
+
+    $('btnNextRoundNow').addEventListener('click', () => { if (state.isHost) { playSfx('click'); clearAllTimers(); proceedAfterStandings(); } });
+
+    function proceedAfterStandings() {
+      if (state.currentRound >= state.settings.rounds) {
+        state.punishment = PUNISHMENTS[Math.floor(Math.random() * PUNISHMENTS.length)];
+        sendNet('final_results', { players: state.players, punishment: state.punishment });
+        enterFinalPhase();
+      } else hostStartNextRound();
+    }
+
+    function enterFinalPhase() {
+      clearAllTimers(); state.phase = 'final'; showView('viewFinal'); playSfx('loser');
+      if (typeof confetti === 'function') { try { confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 } }); } catch (_) {} }
+
+      const list = Object.values(state.players);
+      const sorted = [...list].sort((a, b) => b.score - a.score);
+      if (sorted[0]) { $('winnerName').textContent = sorted[0].name; $('winnerScore').textContent = `${sorted[0].score} điểm`; }
+      const loser = sorted[sorted.length - 1];
+      if (loser) { $('loserName').textContent = loser.name; $('loserScore').textContent = `${loser.score} điểm`; }
+
+      const bestAiPlayer = [...list].sort((a, b) => (b.bestAi || 0) - (a.bestAi || 0))[0];
+      const funniestPlayer = [...list].sort((a, b) => (b.reacts || 0) - (a.reacts || 0))[0];
+      $('finalAwardsRow').innerHTML = `
+        <div class="rounded-2xl bg-[#0d081d]/70 border border-white/10 p-3 text-center">
+          <div class="text-[11px] font-bold text-[#00e5ff]">🎯 CHUẨN CHỈ NHẤT</div>
+          <div class="text-sm font-black text-white mt-0.5">${bestAiPlayer ? `${escapeHtml(bestAiPlayer.name)} (${bestAiPlayer.bestAi || 0}%)` : '---'}</div>
+        </div>
+        <div class="rounded-2xl bg-[#0d081d]/70 border border-white/10 p-3 text-center">
+          <div class="text-[11px] font-bold text-[#ffd166]">😂 CÂY HÀI CỦA PHÒNG</div>
+          <div class="text-sm font-black text-white mt-0.5">${funniestPlayer ? `${escapeHtml(funniestPlayer.name)} (${funniestPlayer.reacts || 0} ném)` : '---'}</div>
+        </div>
+        <div class="rounded-2xl bg-[#0d081d]/70 border border-white/10 p-3 text-center">
+          <div class="text-[11px] font-bold text-[#ff3d8b]">🎵 KHO NHẠC CHỦ PHÒNG</div>
+          <div class="text-sm font-black text-white mt-0.5">${state.customPack.length} bài bí mật</div>
+        </div>
+      `;
+
+      $('punishmentText').textContent = `"${state.punishment || PUNISHMENTS[0]}"`;
+      const lb = $('finalLeaderboard'); lb.innerHTML = '';
+      sorted.forEach((p, idx) => {
+        const isLast = idx === sorted.length - 1;
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between px-4 py-2.5 rounded-xl bg-[#0d081d]/75 border border-white/10 text-sm';
+        row.innerHTML = `<div class="flex items-center gap-2.5"><span class="font-black w-6 ${idx === 0 ? 'text-[#ffd166]' : isLast ? 'text-rose-400' : 'text-slate-400'}">#${idx + 1}</span><span class="font-bold text-white">${escapeHtml(p.name)}</span></div><span class="font-black tabular-nums ${isLast ? 'text-rose-400' : 'text-[#00e5ff]'}">${p.score} đ</span>`;
+        lb.appendChild(row);
+      });
+      $('btnPlayAgain').classList.toggle('hidden', !state.isHost);
+    }
+
+    $('btnPlayAgain').addEventListener('click', () => { if (state.isHost) { playSfx('click'); sendNet('play_again', {}); resetForNewMatch(); } });
+    function resetForNewMatch() {
+      clearAllTimers(); state.currentRound = 0; state.usedChallengeIds = [];
+      Object.values(state.players).forEach(p => { p.score = 0; p.lastRoundGain = 0; p.bestAi = 0; p.reacts = 0; });
+      state.phase = 'lobby'; showView('viewLobby'); renderLobby();
+    }
+    $('btnBackHomeFinal').addEventListener('click', () => forceLeaveToHome(true));
+
+    function clearAllTimers() {
+      if (state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; }
+      if (state.animFrame) { cancelAnimationFrame(state.animFrame); state.animFrame = null; }
+      if (state.isRecording) stopRecording();
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    window.addEventListener('resize', () => {
+      if (state.phase === 'play' && state.currentChallenge) {
+        const hideTarget = state.currentTwist && state.currentTwist.id === 'hide_curve';
+        drawWaveCanvas(hideTarget ? [] : state.currentChallenge.contour, state.myLiveContour, -999);
+      }
+    });
+
+    showView('viewHome');
+  })();
+  </script>
+</body>
+</html>
